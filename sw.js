@@ -1,5 +1,5 @@
 /* Meu Carro: funciona sem internet. Busca a versão nova quando há conexão e guarda uma cópia. */
-const CACHE = 'meu-carro-v1';
+const CACHE = 'meu-carro-v2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
