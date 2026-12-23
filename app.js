@@ -127,7 +127,7 @@ function ring(p,cls,center,dark){
   return '<div class="ringbox"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="r-track'+(dark?' dk':'')+'" cx="50" cy="50" r="42"/><circle class="ring-v '+cls+'" cx="50" cy="50" r="42" pathLength="100" style="--v:'+clamp(p,0,100).toFixed(1)+'" transform="rotate(-90 50 50)"/></svg><div class="rc">'+center+'</div></div>';
 }
 function chipsRow(list,cur,act,scroll){
-  return '<div class="'+(scroll?'scroll-chips':'chips')+'" role="group">'+list.map(c=>'<button class="chip" data-act="'+act+'" data-v="'+esc(c[0])+'" aria-pressed="'+(cur===c[0])+'">'+esc(c[1])+'</button>').join('')+'</div>';
+  return '<div class="'+(scroll?'scroll-chips':'chips')+'" role="group">'+list.map(c=>'<button type="button" class="chip" data-act="'+act+'" data-v="'+esc(c[0])+'" aria-pressed="'+(cur===c[0])+'">'+esc(c[1])+'</button>').join('')+'</div>';
 }
 function monthNav(key,nowKey){
   return '<div class="mnav"><button class="icon" data-act="prevm" aria-label="Mês anterior"'+(key<=earliestMonth(S,todayISO())?' disabled':'')+'>'+ic('chevl',20)+'</button><h2>'+esc(cap(monthName(key)))+'</h2><button class="icon" data-act="nextm" aria-label="Próximo mês"'+(key>=nowKey?' disabled':'')+'>'+ic('chevr',20)+'</button></div>';
@@ -180,7 +180,7 @@ function monthCard(key,today,link){
 }
 function alertsCard(today){
   const list=buildAlerts(S,today).slice(0,3);if(!list.length)return '';
-  return '<section class="card"><div class="ch-h"><h3>Para ficar de olho</h3></div><div class="alerts">'+list.map(a=>{const dest=a.id&&a.id[0]==='r'?'data-act="remedit" data-id="'+esc(a.id.slice(1))+'"':a.id&&a.id[0]==='d'?'data-act="docedit" data-id="'+esc(a.id.slice(1))+'"':a.id==='odo'?'data-act="odo"':'data-act="go" data-tab="an" data-an="mes"';return '<div class="al '+a.tone+'"><button class="albtn" style="flex:1" '+dest+' aria-label="Abrir '+esc(a.title)+'"><span class="ai">'+ic(a.icon,20)+'</span><span class="at"><b>'+esc(a.title)+'</b><span>'+esc(a.text)+'</span></span></button>'+(a.act?'<button class="btn" data-act="'+a.act.act+'" data-id="'+esc(a.act.id||'')+'">'+esc(a.act.label)+'</button>':'')+'</div>';}).join('')+'</div></section>';
+  return '<section class="card"><div class="ch-h"><h3>Para ficar de olho</h3></div><div class="alerts">'+list.map(a=>{const dest=a.id==='ipva'?'data-act="ipvaedit"':a.id&&a.id[0]==='r'?'data-act="remedit" data-id="'+esc(a.id.slice(1))+'"':a.id&&a.id[0]==='d'?'data-act="docedit" data-id="'+esc(a.id.slice(1))+'"':a.id==='odo'?'data-act="odo"':'data-act="go" data-tab="an" data-an="mes"';return '<div class="al '+a.tone+'"><button class="albtn" style="flex:1" '+dest+' aria-label="Abrir '+esc(a.title)+'"><span class="ai">'+ic(a.icon,20)+'</span><span class="at"><b>'+esc(a.title)+'</b><span>'+esc(a.text)+'</span></span></button>'+(a.act?'<button class="btn" data-act="'+a.act.act+'" data-id="'+esc(a.act.id||'')+'">'+esc(a.act.label)+'</button>':'')+'</div>';}).join('')+'</div></section>';
 }
 function marksCard(today){
   if(!DB.prefs.badges)return '';
@@ -198,16 +198,36 @@ function quickActions(){
   '<button class="qact" data-act="remnew">'+ic('wrench',24)+'Manutenção</button>'+
   '<button class="qact" data-act="docnew">'+ic('doc',24)+'Documento</button></nav>';
 }
+function ipvaCard(today){
+  const info=ipvaInfo(S.ipva);
+  let h='<section class="card ipva" aria-label="IPVA 2027"><div class="rh"><button class="catbtn" style="width:auto" data-act="ipvaedit" aria-label="Cadastrar ou editar o IPVA 2027"><h3>IPVA 2027</h3></button>';
+  if(!info.registered){
+    h+='<span class="pill soon">A conferir</span></div>'+
+    '<p class="rs">Cota única com <b style="color:var(--ink)">3% de desconto</b>. Confira a janela do estado onde o carro está registrado:</p>'+
+    info.windows.map(w=>'<div class="ipva-win"><span>'+esc(w.name)+'</span><b>'+esc(w.window)+'</b></div>').join('')+
+    '<div class="rbtn"><button class="btn primary" data-act="ipvaedit">Cadastrar estado e placa</button></div></section>';
+    return h;
+  }
+  const st=docStatus({due:info.due},today);
+  h+='<span class="pill '+st.state+'">'+(st.state==='late'?'Vencido':st.state==='soon'?'Em breve':'Em dia')+'</span></div>'+
+  '<p class="rs">'+esc(info.name)+' · final de placa <b style="color:var(--ink)">'+info.plateEnd+'</b></p>'+
+  '<p class="ipva-due">Cota única vence em <b>'+esc(fmtDate(info.due))+'</b> <span>· '+esc(st.text)+'</span></p>';
+  if(info.single!=null)h+='<div class="ipva-vals"><div><span>Valor cheio</span><b>'+brl(info.value)+'</b></div><div><span>Cota única estimada</span><b>'+brl(info.single)+'</b></div><div><span>Você economiza</span><b class="good">'+brl(info.saving)+'</b></div></div>';
+  else h+='<p class="rs">Informe o valor cheio do imposto para ver a cota única estimada com 3% de desconto.</p>';
+  h+='<p class="hint" style="margin-top:10px">Estimativa a partir do valor informado; não substitui a guia oficial'+(info.uf==='MG'?' (em Minas pode haver desconto extra de bom pagador na guia)':'')+'. Fonte: '+esc(info.source)+'.</p>'+
+  '<div class="rbtn"><button class="btn" data-act="ipvaedit">Editar cadastro</button></div></section>';
+  return h;
+}
 function deadlinesCard(today){
   const list=nextDeadlines(S,today,3);if(!list.length)return '';
   return '<section class="card"><div class="ch-h"><h3>Próximos prazos</h3><button class="link" style="margin:0" data-act="go" data-tab="carro">Ver carro '+ic('chevr',16)+'</button></div>'+
-  list.map(x=>'<button class="dlrow '+x.state+'" data-act="'+(x.kind==='rem'?'remedit':'docedit')+'" data-id="'+esc(x.id)+'" aria-label="Abrir '+esc(x.name)+'"><span class="ai">'+ic(x.kind==='rem'?'wrench':'doc',20)+'</span><span class="at"><b>'+esc(x.name)+'</b><span>'+esc(x.text)+(x.due?' · '+esc(fmtDate(x.due)):'')+'</span></span><span class="pill '+x.state+'">'+(x.state==='late'?'Atrasado':x.state==='soon'?'Em breve':'Em dia')+'</span></button>').join('')+'</section>';
+  list.map(x=>'<button class="dlrow '+x.state+'" data-act="'+(x.kind==='rem'?'remedit':x.kind==='ipva'?'ipvaedit':'docedit')+'" data-id="'+esc(x.id)+'" aria-label="Abrir '+esc(x.name)+'"><span class="ai">'+ic(x.kind==='rem'?'wrench':'doc',20)+'</span><span class="at"><b>'+esc(x.name)+'</b><span>'+esc(x.text)+(x.due?' · '+esc(fmtDate(x.due)):'')+'</span></span><span class="pill '+x.state+'">'+(x.state==='late'?'Atrasado':x.state==='soon'?'Em breve':'Em dia')+'</span></button>').join('')+'</section>';
 }
 function viewHoje(){
   const today=todayISO();
   let h=bannerHTML(today);
-  if(!S.fuelings.length&&!S.expenses.length)return h+'<section class="card hero"><div class="kicker">Bem-vindo</div><div class="bignum" style="font-size:40px">Vamos começar</div><p class="hsub">Lance o primeiro abastecimento para ver autonomia, consumo e custo por km.</p><div class="hbtns"><button class="btn light" data-act="add">Primeiro abastecimento</button></div></section>'+alertsCard(today);
-  return h+heroFuel(today)+quickActions()+deadlinesCard(today)+scoreCard(today)+monthCard(monthKey(today),today,true)+alertsCard(today)+marksCard(today);
+  if(!S.fuelings.length&&!S.expenses.length)return h+'<section class="card hero"><div class="kicker">Bem-vindo</div><div class="bignum" style="font-size:40px">Vamos começar</div><p class="hsub">Lance o primeiro abastecimento para ver autonomia, consumo e custo por km.</p><div class="hbtns"><button class="btn light" data-act="add">Primeiro abastecimento</button></div></section>'+ipvaCard(today)+alertsCard(today);
+  return h+heroFuel(today)+quickActions()+deadlinesCard(today)+ipvaCard(today)+scoreCard(today)+monthCard(monthKey(today),today,true)+alertsCard(today)+marksCard(today);
 }
 
 /* ---------- graficos ---------- */
@@ -424,6 +444,7 @@ function viewCarro(){
   });
   h+='<button class="btn block" data-act="remnew">Novo lembrete</button>';
   h+='<div class="ch-h" style="margin:14px 4px -4px"><h3>Documentos e vencimentos</h3></div>';
+  h+=ipvaCard(today);
   const docs=S.docs.slice().sort((a,b)=>a.due<b.due?-1:1);
   if(!docs.length)h+='<section class="card empty"><h3>Nenhum documento</h3><p>Cadastre IPVA, licenciamento, seguro e CNH para receber avisos antes do vencimento.</p></section>';
   docs.forEach(d=>{
@@ -483,7 +504,7 @@ function field(id,label,inner,extra){return '<div class="field"><label for="'+id
 function segHTML(mode){return '<div class="seg" role="group" aria-label="Tipo de lançamento" style="margin-bottom:14px"><button type="button" data-act="seg" data-v="fuel" aria-pressed="'+(mode==='fuel')+'">Abastecimento</button><button type="button" data-act="seg" data-v="exp" aria-pressed="'+(mode==='exp')+'">Outro gasto</button></div>';}
 function delBlock(){return sh.id?'<div id="delzone" class="btns"><button type="button" class="btn danger" data-act="delask">Excluir</button></div>':'';}
 function openSheet(kind,id,opts){
-  sh={kind:kind,id:id||null,opts:opts||{},touched:['liters','total'],type:S.lastType||'Gasolina',cat:'Estacionamento',full:true,repeat:true};
+  sh={kind:kind,id:id||null,opts:opts||{},touched:['liters','total'],type:S.lastType||'Gasolina',cat:'Estacionamento',full:true,repeat:true,ipvaUf:(S.ipva&&S.ipva.uf)||''};
   let it=null;
   if(id){
     if(kind==='fuel')it=S.fuelings.find(x=>x.id===id);
@@ -501,6 +522,7 @@ function openSheet(kind,id,opts){
   $('#sheet').scrollTop=0;$('#sheet').style.removeProperty('--dy');
   const first=$('#sheet input:not([type=hidden]),#sheet button');(first||$('#sheet')).focus({preventScroll:true});
   if(kind==='fuel')fuelPreview();
+  if(kind==='ipva')ipvaPreview();
   if(kind==='report')drawReport($('#rep-cv'),ui.month);
 }
 function closeSheet(fromPop){
@@ -551,6 +573,16 @@ function sheetHTML(){
     h=head('Renovar documento')+'<p class="muted" style="margin:-6px 0 14px">'+esc(it.name)+' · vencia em '+esc(fmtDate(it.due))+'</p><form id="f" novalidate>'+
       field('dd-due','Novo vencimento','<input id="dd-due" type="date" value="'+addMonths(it.due,it.repeat==='year'?12:60)+'">')+
       field('dd-cost','Quanto custou (opcional)','<input id="dd-cost" inputmode="decimal" placeholder="0,00">','<small>Se informar, entra nos gastos como '+esc(docCat(it.name))+'.</small>')+'<p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Renovar</button></div></form>';
+  }else if(sh.kind==='ipva'){
+    const cur=cleanIpva(S.ipva),end=cur.plateEnd!=null?cur.plateEnd:plateEndOf(S.car.plate);
+    h=head('IPVA 2027')+'<p class="muted" style="margin:-6px 0 14px">Cota única com 3% de desconto. Cadastre o estado de registro e o final da placa para ver a data exata de vencimento.</p><form id="f" novalidate>'+
+      '<div class="field"><span class="lb">Estado de registro</span>'+chipsRow([['SP','São Paulo'],['MG','Minas Gerais']],sh.ipvaUf,'ipvauf',false)+'</div>'+
+      '<div class="fgrid">'+field('ipva-end','Final da placa','<select id="ipva-end"><option value="">Escolha</option>'+[0,1,2,3,4,5,6,7,8,9].map(n=>'<option value="'+n+'"'+(end===n?' selected':'')+'>'+n+'</option>').join('')+'</select>')+
+      field('ipva-value','Valor cheio do imposto (opcional)','<input id="ipva-value" inputmode="decimal" value="'+numStr(cur.value||'')+'" placeholder="0,00">')+'</div>'+
+      '<div class="prev" id="ipva-prev" aria-live="polite"></div>'+
+      '<p class="hint" style="margin-top:10px">A cota única é uma estimativa a partir do valor informado e não substitui a guia oficial. Nada é pago pelo app. Fontes: Decreto 70.960/2026 (SP) e Resolução SEF 6.097/2026 (MG).</p>'+
+      '<p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Salvar IPVA 2027</button></div>'+
+      (ipvaInfo(S.ipva).registered?'<div class="btns"><button type="button" class="btn danger" data-act="ipvadel">Remover cadastro</button></div>':'')+'</form>';
   }else if(sh.kind==='cars'){
     h=head('Seus veículos')+'<div class="list-sel">'+DB.cars.map(c=>'<button class="carrow" data-act="pickcar" data-id="'+esc(c.id)+'" aria-pressed="'+(c.id===DB.active)+'"><span class="cn"><b>'+esc(c.car.name||'Veículo')+'</b><span>'+(c.car.plate?esc(c.car.plate)+' · ':'')+(currentOdo(c)?kmf(currentOdo(c)):'sem km ainda')+'</span></span>'+(c.id===DB.active?'<span class="pill ok">Ativo</span>':'')+'</button>').join('')+'</div><button class="btn block" style="margin-top:14px" data-act="newcar">Adicionar veículo</button>';
   }else if(sh.kind==='newcar'){
@@ -572,6 +604,14 @@ function fuelPreview(){
   const cy=previewCycle(S,{date:c.date,odo:Math.round(c.odo),liters:c.liters,total:c.total,type:c.type,full:true},sh.id);
   if(cy)p.innerHTML='<b>'+n1(cy.kml)+' km/l</b> · '+kmf(cy.dist)+' desde o último tanque cheio · '+brl(cy.cpk)+'/km';
   else p.textContent=S.fuelings.some(f=>f.id!==sh.id&&f.full)?'Não há tanque cheio anterior a essa data para comparar.':'Este será seu primeiro tanque cheio, a base para calcular o consumo.';
+}
+function ipvaPreview(){
+  if(!sh||sh.kind!=='ipva'||!$('#ipva-prev'))return;
+  const end=$('#ipva-end').value,val=parseNum($('#ipva-value').value);
+  const info=ipvaInfo({uf:sh.ipvaUf,plateEnd:end===''?null:+end,value:val>0?val:0}),p=$('#ipva-prev');
+  if(!info.registered){p.textContent='Escolha o estado e o final da placa para ver a data de vencimento.';return;}
+  p.innerHTML='<b>'+esc(info.name)+' · final '+info.plateEnd+'</b> · cota única vence em <b>'+esc(fmtDate(info.due))+'</b>'+
+    (info.single!=null?'<br>Cota única estimada: <b>'+brl(info.single)+'</b> · você economiza <b>'+brl(info.saving)+'</b>':'<br>Informe o valor cheio para estimar a cota única com 3% de desconto.');
 }
 function afterSave(msg,key){
   closeSheet();buzz(12);
@@ -646,6 +686,15 @@ function submitSheet(){
     it.due=due;delete it.demo;
     if(cost>0)S.expenses.push({id:uid(),date:today,cat:docCat(it.name),value:r2(cost),note:it.name+' (renovação)'});
     save();afterSave('Documento renovado');return;
+  }
+  if(sh.kind==='ipva'){
+    const end=$('#ipva-end').value,raw=$('#ipva-value').value.trim(),val=raw?parseNum(raw):0;
+    if(!sh.ipvaUf)return fail('Escolha o estado de registro.');
+    if(end==='')return fail('Escolha o final da placa.');
+    if(raw&&!(val>0))return fail('Valor inválido.');
+    snapshotUndo();
+    S.ipva={uf:sh.ipvaUf,plateEnd:+end,value:val>0?r2(val):0};
+    save();closeSheet();buzz(12);render(false);toast('IPVA 2027 cadastrado',true);return;
   }
   if(sh.kind==='newcar'){
     const nm=$('#nc-name').value.trim(),tk=parseNum($('#nc-tank').value);
@@ -767,6 +816,9 @@ const A={
   remedit:t=>openSheet('rem',t.dataset.id),
   remdone:t=>openSheet('done',t.dataset.id),
   docnew:()=>openSheet('doc'),
+  ipvaedit:()=>{hideFmenu();openSheet('ipva');},
+  ipvauf:t=>{sh.ipvaUf=t.dataset.v;$$('[data-act="ipvauf"]').forEach(b=>b.setAttribute('aria-pressed',b===t));ipvaPreview();},
+  ipvadel:()=>{snapshotUndo();S.ipva={uf:'',plateEnd:null,value:0};save();closeSheet();buzz(15);render(false);toast('Cadastro do IPVA removido',true);},
   docedit:t=>openSheet('doc',t.dataset.id),
   docdone:t=>openSheet('docdone',t.dataset.id),
   docname:t=>{$('#doc-name').value=t.dataset.v;$$('[data-act="docname"]').forEach(b=>b.setAttribute('aria-pressed',b===t));},
@@ -824,6 +876,7 @@ document.addEventListener('input',e=>{
   if(id==='trip-rg'){$('#trip-km').value=e.target.value;updTrip();return;}
   if(id==='trip-km'){const v=parseKm(e.target.value);if(v>0)$('#trip-rg').value=clamp(v,20,2000);updTrip();return;}
   if(id==='trip-pr'||id==='trip-kml'||id==='trip-toll'||id==='trip-ppl'){updTrip();return;}
+  if(id==='ipva-value'){ipvaPreview();return;}
   if(!sh||sh.kind!=='fuel')return;
   if(id==='f-liters'||id==='f-price'||id==='f-total'){
     const k=id.slice(2);sh.touched=sh.touched.filter(x=>x!==k).concat(k).slice(-2);
@@ -844,6 +897,7 @@ document.addEventListener('change',e=>{
     return;
   }
   if(el.id==='f-full'&&sh){sh.full=el.checked;fuelPreview();return;}
+  if(el.id==='ipva-end'){ipvaPreview();return;}
   if(el.id==='f-date'||el.id==='f-odo'){fuelPreview();return;}
   if(el.dataset&&el.dataset.pref){DB.prefs[el.dataset.pref]=el.checked;save();return;}
   if(el.dataset&&el.dataset.bud){

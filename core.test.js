@@ -44,3 +44,40 @@ test('etanol, viagem e demo realista',()=>{
  const tr=C.tripCalc(S,600,12,6,40);assert.equal(tr.liters,50);assert.equal(tr.total,340);
  const d=C.makeDemo('2026-12-23');assert.ok(d.fuelings.length>10&&d.docs.length>=3&&d.reminders.length>=3);
 });
+test('IPVA 2027: tabelas oficiais SP e MG para todos os finais',()=>{
+ const sp={1:'2027-01-11',2:'2027-01-12',3:'2027-01-13',4:'2027-01-14',5:'2027-01-15',6:'2027-01-18',7:'2027-01-19',8:'2027-01-20',9:'2027-01-21',0:'2027-01-22'};
+ const mg={1:'2027-02-15',2:'2027-02-15',3:'2027-02-16',4:'2027-02-16',5:'2027-02-17',6:'2027-02-17',7:'2027-02-18',8:'2027-02-18',9:'2027-02-19',0:'2027-02-19'};
+ for(const [end,due] of Object.entries(sp))assert.equal(C.ipvaInfo({uf:'SP',plateEnd:+end}).due,due,'SP final '+end);
+ for(const [end,due] of Object.entries(mg))assert.equal(C.ipvaInfo({uf:'MG',plateEnd:+end}).due,due,'MG final '+end);
+});
+test('IPVA 2027: cota única exatamente 3% menor e economia confere',()=>{
+ const a=C.ipvaInfo({uf:'SP',plateEnd:1,value:1000});
+ assert.equal(a.single,970);assert.equal(a.saving,30);
+ const b=C.ipvaInfo({uf:'MG',plateEnd:9,value:1234.56});
+ assert.equal(b.single,1197.52);assert.equal(b.saving,37.04);
+ assert.equal(Math.round((b.value-b.single)*100)/100,b.saving);
+ const c=C.ipvaInfo({uf:'SP',plateEnd:5});
+ assert.equal(c.single,null);assert.equal(c.saving,null);
+});
+test('IPVA 2027: sem cadastro mostra as duas janelas; normalização segura',()=>{
+ const info=C.ipvaInfo(null);
+ assert.equal(info.registered,false);
+ assert.deepEqual(info.windows.map(w=>[w.name,w.window]),
+  [['São Paulo','11 a 22 de janeiro de 2027'],['Minas Gerais','15 a 19 de fevereiro de 2027']]);
+ assert.equal(C.ipvaInfo({uf:'RJ',plateEnd:3}).registered,false);
+ assert.equal(C.ipvaInfo({uf:'SP'}).registered,false);
+ assert.equal(C.plateEndOf('ABC1D23'),3);assert.equal(C.plateEndOf('XYZ-9080'),0);assert.equal(C.plateEndOf(''),null);
+ const car=C.normalizeCar({car:{plate:'ABC1D23'},ipva:{uf:'MG',plateEnd:'7',value:800}});
+ assert.deepEqual(car.ipva,{uf:'MG',plateEnd:7,value:800});
+ assert.deepEqual(C.normalizeCar({}).ipva,{uf:'',plateEnd:null,value:0});
+ assert.deepEqual(C.normalizeCar({ipva:{uf:'XX',plateEnd:42,value:-5}}).ipva,{uf:'',plateEnd:null,value:0});
+});
+test('IPVA 2027 cadastrado entra nos prazos, alerta e calendário',()=>{
+ const S=car({ipva:{uf:'SP',plateEnd:1,value:1000}});
+ const nx=C.nextDeadlines(S,'2026-12-23');
+ const ip=nx.find(x=>x.kind==='ipva');assert.ok(ip);assert.equal(ip.due,'2027-01-11');
+ assert.match(C.deadlinesICS(S,'2026-12-23'),/SUMMARY:IPVA 2027/);
+ const al=C.buildAlerts(S,'2027-01-05').find(a=>a.id==='ipva');
+ assert.ok(al);assert.match(al.text,/11\/01\/2027/);
+ assert.equal(C.buildAlerts(car(),'2026-12-23').some(a=>a.id==='ipva'),false);
+});

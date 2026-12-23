@@ -363,3 +363,16 @@ button.card{text-align:left;font:inherit;color:inherit;width:100%}
 .tebtn{display:flex;gap:14px;width:100%;text-align:left;background:none;border:0;padding:10px 0;cursor:pointer;color:inherit;font:inherit;align-items:flex-start}
 .sheet .stickyfoot{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom,0px));background:var(--surface);padding:12px 0 calc(4px + env(safe-area-inset-bottom,0px));margin-top:2px}
 @media (max-width:380px){.qact{font-size:11px}.bignum{font-size:48px}}
+
+/* IPVA 2027 */
+.ipva .rh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ipva .rh h3{font:800 17px var(--font-b);letter-spacing:-.01em}
+.ipva-win{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.ipva-win span{color:var(--muted);font-weight:700}.ipva-win b{text-align:right}
+.ipva-due{font-size:15px;margin-top:6px}.ipva-due span{color:var(--muted);font-size:13px}
+.ipva-vals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.ipva-vals div{background:var(--surface2);border-radius:14px;padding:10px}
+.ipva-vals span{display:block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ipva-vals b{display:block;margin-top:3px;font-size:15px}
+.ipva-vals b.good{color:var(--good)}
+@media (max-width:380px){.ipva-vals{grid-template-columns:1fr}.ipva-win{flex-direction:column;gap:2px}.ipva-win b{text-align:left}}

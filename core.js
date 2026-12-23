@@ -153,6 +153,32 @@ function docStatus(d,today){
 }
 function docCat(name){var n=String(name).toLowerCase();if(n.indexOf('ipva')>=0||n.indexOf('licenc')>=0)return 'IPVA e licenciamento';if(n.indexOf('seguro')>=0)return 'Seguro';return 'Outros';}
 
+/* IPVA 2027: cota unica com 3% de desconto, tabelas oficiais conferidas
+   SP: Decreto 70.960/2026. MG: Resolucao SEF 6.097/2026 (cota unica ate a 1a parcela). */
+var IPVA2027={
+  SP:{uf:'SP',name:'São Paulo',window:'11 a 22 de janeiro de 2027',start:'2027-01-11',end:'2027-01-22',source:'Decreto 70.960/2026',
+      dates:{'1':'2027-01-11','2':'2027-01-12','3':'2027-01-13','4':'2027-01-14','5':'2027-01-15','6':'2027-01-18','7':'2027-01-19','8':'2027-01-20','9':'2027-01-21','0':'2027-01-22'}},
+  MG:{uf:'MG',name:'Minas Gerais',window:'15 a 19 de fevereiro de 2027',start:'2027-02-15',end:'2027-02-19',source:'Resolução SEF 6.097/2026',
+      dates:{'1':'2027-02-15','2':'2027-02-15','3':'2027-02-16','4':'2027-02-16','5':'2027-02-17','6':'2027-02-17','7':'2027-02-18','8':'2027-02-18','9':'2027-02-19','0':'2027-02-19'}}
+};
+function ipvaWindows(){return [IPVA2027.SP,IPVA2027.MG].map(function(t){return {uf:t.uf,name:t.name,window:t.window,start:t.start,end:t.end,source:t.source};});}
+function plateEndOf(plate){var m=String(plate==null?'':plate).match(/(\d)(?!.*\d)/);return m?+m[1]:null;}
+function cleanIpva(v){
+  v=(v&&typeof v==='object')?v:{};
+  var uf=(v.uf==='SP'||v.uf==='MG')?v.uf:'';
+  var end=(v.plateEnd===null||v.plateEnd===undefined||v.plateEnd==='')?null:Math.round(Number(v.plateEnd));
+  if(!(end>=0&&end<=9))end=null;
+  var value=cleanNum(v.value,1e9);
+  return {uf:uf,plateEnd:end,value:Math.round(value*100)/100};
+}
+function ipvaInfo(ipva){
+  var c=cleanIpva(ipva),t=c.uf?IPVA2027[c.uf]:null;
+  if(!t||c.plateEnd===null)return {registered:false,uf:c.uf,plateEnd:c.plateEnd,value:c.value,windows:ipvaWindows()};
+  var due=t.dates[String(c.plateEnd)],single=null,saving=null;
+  if(c.value>0){single=Math.round(c.value*100*0.97)/100;saving=Math.round((c.value-single)*100)/100;}
+  return {registered:true,uf:t.uf,name:t.name,plateEnd:c.plateEnd,due:due,window:t.window,source:t.source,value:c.value,single:single,saving:saving};
+}
+
 /* autonomia e hora de abastecer */
 function estimateFuel(S,today){
   var tank=+S.car.tank||0;if(!(tank>0))return null;
@@ -238,6 +264,9 @@ function buildAlerts(S,today){
   var A=[],odo=currentOdo(S),nowKey=monthKey(today),i;
   S.reminders.forEach(function(r){var st=reminderStatus(r,odo,today);if(st.state==='ok')return;A.push({id:'r'+r.id,pr:st.state==='late'?1:3,tone:st.state==='late'?'bad':'warn',icon:'wrench',title:r.name,text:remainText(st),act:{label:'Feito',act:'remdone',id:r.id}});});
   S.docs.forEach(function(d){var st=docStatus(d,today);if(st.state==='ok')return;A.push({id:'d'+d.id,pr:st.state==='late'?1:3,tone:st.state==='late'?'bad':'warn',icon:'doc',title:d.name,text:st.text+' ('+fmtDate(d.due)+')',act:{label:'Renovar',act:'docdone',id:d.id}});});
+  var ipv=ipvaInfo(S.ipva);
+  if(ipv.registered){var ist=docStatus({due:ipv.due},today);
+    if(ist.state!=='ok')A.push({id:'ipva',pr:ist.state==='late'?1:3,tone:ist.state==='late'?'bad':'warn',icon:'doc',title:'IPVA 2027',text:'Cota única com 3% de desconto: '+ist.text.toLowerCase()+' ('+fmtDate(ipv.due)+')',act:{label:'Ver',act:'ipvaedit'}});}
   var list=cycleList(S);
   if(list.length>=4){
     var last=list[list.length-1];
@@ -275,7 +304,7 @@ function buildAlerts(S,today){
 }
 
 /* dados: veiculo, banco, migracao */
-function blankCar(name){return {id:uid(),car:{name:name||'Meu carro',plate:'',tank:50,budget:0,goal:0,odoNow:null},fuelings:[],expenses:[],reminders:[],docs:[],budgets:{},budgetsDemo:false,lastType:'Gasolina',demo:false};}
+function blankCar(name){return {id:uid(),car:{name:name||'Meu carro',plate:'',tank:50,budget:0,goal:0,odoNow:null},fuelings:[],expenses:[],reminders:[],docs:[],budgets:{},budgetsDemo:false,lastType:'Gasolina',demo:false,ipva:{uf:'',plateEnd:null,value:0}};}
 function isISODate(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&isoOf(dateOf(v))===v;}
 function cleanNum(v,max){var n=Number(v);return isFinite(n)&&n>=0?Math.min(n,max||1e12):0;}
 function cleanStr(v,max){return String(v==null?'':v).slice(0,max||80);}
@@ -303,6 +332,7 @@ function normalizeCar(s){
     return Object.assign({},d,{id:cleanStr(d.id,40)||uid(),name:cleanStr(d.name,40),due:d.due,repeat:d.repeat==='year'?'year':'none',note:cleanStr(d.note,80)});
   });
   b.budgets={};if(s.budgets&&typeof s.budgets==='object')Object.keys(s.budgets).forEach(function(k){var v=cleanNum(s.budgets[k],1e9);if(v>0)b.budgets[cleanStr(k,40)]=v;});
+  b.ipva=cleanIpva(s.ipva);
   b.budgetsDemo=!!s.budgetsDemo;b.lastType=TYPES.indexOf(s.lastType)>=0?s.lastType:'Gasolina';
   b.demo=b.fuelings.concat(b.expenses,b.reminders,b.docs).some(function(x){return x.demo;});
   return b;
@@ -390,6 +420,9 @@ function nextDeadlines(S,today,limit){
     out.push({kind:'rem',id:r.id,name:r.name,due:due,state:st.state,text:remainText(st),sort:due?dayNum(due):1e12});});
   S.docs.forEach(function(d){var st=docStatus(d,today);
     out.push({kind:'doc',id:d.id,name:d.name,due:d.due,state:st.state,text:st.text,sort:dayNum(d.due)});});
+  var ipv2=ipvaInfo(S.ipva);
+  if(ipv2.registered){var ist2=docStatus({due:ipv2.due},today);
+    out.push({kind:'ipva',id:'ipva2027',name:'IPVA 2027',due:ipv2.due,state:ist2.state,text:'Cota única · '+ist2.text,sort:dayNum(ipv2.due)});}
   out.sort(function(a,b){return a.sort-b.sort;});
   return limit?out.slice(0,limit):out;
 }
@@ -400,7 +433,7 @@ function deadlinesICS(S,today){
     var d=x.due.replace(/-/g,'');
     lines.push('BEGIN:VEVENT','UID:meucarro-'+x.kind+'-'+x.id+'@local','DTSTAMP:'+today.replace(/-/g,'')+'T120000Z',
       'DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+addDays(x.due,1).replace(/-/g,''),
-      'SUMMARY:'+icsEscape((x.kind==='doc'?'Documento: ':'Manutenção: ')+x.name+' ('+(S.car.name||'Meu carro')+')'),
+      'SUMMARY:'+icsEscape((x.kind==='doc'?'Documento: ':x.kind==='ipva'?'':'Manutenção: ')+x.name+' ('+(S.car.name||'Meu carro')+')'),
       'DESCRIPTION:'+icsEscape(x.text||''),'BEGIN:VALARM','TRIGGER:-P7D','ACTION:DISPLAY','DESCRIPTION:'+icsEscape(x.name+' em 7 dias'),'END:VALARM',
       'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:'+icsEscape(x.name+' amanhã'),'END:VALARM','END:VEVENT');
   });
@@ -433,4 +466,4 @@ function reportText(S,key,today){
   if(nx.length){lines.push('Próximos prazos:');nx.forEach(function(x){lines.push('• '+x.name+' — '+x.text);});}
   return lines.join('\n');
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={TYPES:TYPES,CATS:CATS,REM_TEMPLATES:REM_TEMPLATES,parseNum:parseNum,parseKm:parseKm,calc3:calc3,computeCycles:computeCycles,cycleList:cycleList,aggCycles:aggCycles,fuelCompare:fuelCompare,readingsOf:readingsOf,currentOdo:currentOdo,kmInMonth:kmInMonth,odoConflict:odoConflict,previewCycle:previewCycle,monthTotals:monthTotals,catSpend:catSpend,monthStats:monthStats,compareMonths:compareMonths,reminderStatus:reminderStatus,docStatus:docStatus,estimateFuel:estimateFuel,scoreCalc:scoreCalc,ethanolAdvice:ethanolAdvice,tripCalc:tripCalc,timeline:timeline,buildAlerts:buildAlerts,blankCar:blankCar,normalizeCar:normalizeCar,normalizeDB:normalizeDB,toCSV:toCSV,makeDemo:makeDemo,kmPerDay:kmPerDay,reminderDueDate:reminderDueDate,nextDeadlines:nextDeadlines,deadlinesICS:deadlinesICS,historyItems:historyItems,ownershipStats:ownershipStats,reportText:reportText,addDays:addDays,addMonths:addMonths,monthKey:monthKey,shiftMonth:shiftMonth,dayNum:dayNum};}
+if(typeof module!=='undefined'&&module.exports){module.exports={TYPES:TYPES,CATS:CATS,REM_TEMPLATES:REM_TEMPLATES,parseNum:parseNum,parseKm:parseKm,calc3:calc3,computeCycles:computeCycles,cycleList:cycleList,aggCycles:aggCycles,fuelCompare:fuelCompare,readingsOf:readingsOf,currentOdo:currentOdo,kmInMonth:kmInMonth,odoConflict:odoConflict,previewCycle:previewCycle,monthTotals:monthTotals,catSpend:catSpend,monthStats:monthStats,compareMonths:compareMonths,reminderStatus:reminderStatus,docStatus:docStatus,estimateFuel:estimateFuel,scoreCalc:scoreCalc,ethanolAdvice:ethanolAdvice,tripCalc:tripCalc,timeline:timeline,buildAlerts:buildAlerts,blankCar:blankCar,normalizeCar:normalizeCar,normalizeDB:normalizeDB,toCSV:toCSV,makeDemo:makeDemo,kmPerDay:kmPerDay,reminderDueDate:reminderDueDate,nextDeadlines:nextDeadlines,deadlinesICS:deadlinesICS,IPVA2027:IPVA2027,ipvaWindows:ipvaWindows,plateEndOf:plateEndOf,cleanIpva:cleanIpva,ipvaInfo:ipvaInfo,historyItems:historyItems,ownershipStats:ownershipStats,reportText:reportText,addDays:addDays,addMonths:addMonths,monthKey:monthKey,shiftMonth:shiftMonth,dayNum:dayNum};}
