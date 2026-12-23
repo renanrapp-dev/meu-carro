@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Meu Carro</title>
 <meta name="theme-color" content="#0A5B84">
+<meta name="description" content="Gastos, consumo, manutenção e documentos do seu carro.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Meu Carro">
@@ -354,6 +355,32 @@ form{display:grid;gap:14px}
 .toast button{background:none;border:0;color:inherit;text-decoration:underline;font:800 14px var(--font-b);padding:0;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.sheet{animation:none}.sw input,.sw input::after,.fab{transition:none}}
 
+/* evolução: clicáveis, ações rápidas, busca e prazos */
+button.card{text-align:left;font:inherit;color:inherit;width:100%}
+.clickable{cursor:pointer;transition:border-color .15s,transform .15s}
+.clickable:hover{border-color:var(--accent)}
+.clickable:active{transform:scale(.995)}
+.chev{color:var(--muted);flex:none}
+.qacts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.qact{min-height:72px;border:1px solid var(--line);background:var(--surface);border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:800 12px var(--font-b);cursor:pointer;color:var(--ink)}
+.qact svg{color:var(--accent)}
+.dlrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 0;cursor:pointer;color:var(--ink);font:inherit}
+.dlrow:first-of-type{border-top:0}
+.dlrow .ai{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--surface2);color:var(--muted)}
+.dlrow.bad .ai{background:var(--bad-soft);color:var(--bad)} .dlrow.warn .ai{background:var(--warn-soft);color:var(--warn)} .dlrow.ok .ai{background:var(--good-soft);color:var(--good)}
+.dlrow .at{flex:1;min-width:0}.dlrow .at b{display:block;font-weight:800}.dlrow .at span{display:block;font-size:13px;color:var(--muted)}
+.search{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:0 14px;box-shadow:var(--shadow)}
+.search svg{color:var(--muted);flex:none}
+.search input{flex:1;min-width:0;min-height:50px;border:0;background:none;color:var(--ink);font-size:16px;font-weight:600;outline:0}
+.search button{border:0;background:none;color:var(--accent);font:800 13px var(--font-b);cursor:pointer;padding:8px 0}
+.catbtn{display:block;width:100%;text-align:left;background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit}
+.statbtn{text-align:left;cursor:pointer;font:inherit;color:inherit;width:100%}
+.legend button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:4px 0}
+.albtn{display:flex;align-items:flex-start;gap:12px;width:100%;text-align:left;background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit}
+.mark{cursor:pointer;border:0;font:inherit}
+.tebtn{display:flex;gap:14px;width:100%;text-align:left;background:none;border:0;padding:10px 0;cursor:pointer;color:inherit;font:inherit;align-items:flex-start}
+.sheet .stickyfoot{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom,0px));background:var(--surface);padding:12px 0 calc(4px + env(safe-area-inset-bottom,0px));margin-top:2px}
+@media (max-width:380px){.qact{font-size:11px}.bignum{font-size:48px}}
 </style>
 </head>
 <body>
@@ -370,7 +397,8 @@ form{display:grid;gap:14px}
 /* Meu Carro V2 - nucleo de calculo (sem DOM) */
 var DAY=86400000;
 var TYPES=['Gasolina','Etanol','Diesel','GNV'];
-var CATS=['Manutenção','Peças','Seguro','IPVA e licenciamento','Estacionamento','Pedágio','Lavagem','Multa','Outros'];
+var CATS=['Manutenção','Peças','Seguro','IPVA e licenciamento','Financiamento','Estacionamento','Pedágio','Lavagem','Multa','Acessórios','Outros'];
+var REM_TEMPLATES=[['Troca de óleo e filtro',10000,12],['Rodízio de pneus',10000,0],['Alinhamento e balanceamento',10000,12],['Correia dentada',60000,60],['Freios (pastilhas e discos)',30000,36],['Revisão geral',10000,12],['Bateria',0,36],['Filtro de ar',20000,24],['Ar-condicionado',0,12]];
 var FIXED={'Seguro':1,'IPVA e licenciamento':1,'Manutenção':1,'Peças':1};
 function pad2(n){return String(n).padStart(2,'0');}
 function clamp(x,a,b){return Math.max(a,Math.min(b,x));}
@@ -593,11 +621,11 @@ function timeline(S){
   var ev=[],pts=readingsOf(S),all=S.fuelings.map(function(f){return f.date;}).concat(S.expenses.map(function(e){return e.date;})).sort();
   if(all.length)ev.push({date:all[0],icon:'flag',title:'Primeiro registro no app',sub:''});
   if(pts.length>=2){var step=10000,m=Math.ceil((pts[0].o+1)/step)*step;while(m<=pts[pts.length-1].o){var d=crossDate(pts,m);if(d)ev.push({date:d,icon:'gauge',title:'Passou de '+nf0.format(m)+' km',sub:''});m+=step;}}
-  S.expenses.forEach(function(e){if(e.cat==='Manutenção'||e.cat==='Peças')ev.push({date:e.date,icon:'wrench',title:e.note||e.cat,sub:brl(e.value)+(e.odo?' · '+kmf(e.odo):'')});});
+  S.expenses.forEach(function(e){if(e.cat==='Manutenção'||e.cat==='Peças')ev.push({date:e.date,icon:'wrench',title:e.note||e.cat,sub:brl(e.value)+(e.odo?' · '+kmf(e.odo):''),k:'e',id:e.id});});
   var list=cycleList(S);
-  if(list.length>=3){var best=list.reduce(function(a,b){return b.kml>a.kml?b:a;});ev.push({date:best.date,icon:'trophy',title:'Recorde de consumo',sub:n1(best.kml)+' km/l em um tanque'});}
+  if(list.length>=3){var best=list.reduce(function(a,b){return b.kml>a.kml?b:a;});ev.push({date:best.date,icon:'trophy',title:'Recorde de consumo',sub:n1(best.kml)+' km/l em um tanque',k:'f',id:best.id});}
   var big=null;S.expenses.forEach(function(e){if(!big||e.value>big.value)big=e;});
-  if(big&&big.value>=100)ev.push({date:big.date,icon:'coin',title:'Maior gasto fora combustível',sub:big.cat+' · '+brl(big.value)});
+  if(big&&big.value>=100)ev.push({date:big.date,icon:'coin',title:'Maior gasto fora combustível',sub:big.cat+' · '+brl(big.value),k:'e',id:big.id});
   return ev.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0;});
 }
 
@@ -624,11 +652,11 @@ function buildAlerts(S,today){
   }
   var b=+S.car.budget||0,T=monthTotals(S,nowKey),dn=+today.slice(8);
   if(b>0&&T.total>0){
-    if(T.total>b)A.push({id:'over',pr:2,tone:'bad',icon:'alert',title:'Meta do mês ultrapassada',text:'Você gastou '+brl0(T.total)+', '+brl0(T.total-b)+' acima de '+brl0(b)+'.',act:{label:'Ver gastos',act:'goan'}});
-    else if(dn>=5){var proj=T.total/dn*monthDays(nowKey);if(proj>b*1.05)A.push({id:'pace',pr:4,tone:'warn',icon:'alert',title:'Ritmo de gasto acima da meta',text:'No ritmo atual o mês fecha em '+brl0(proj)+', '+brl0(proj-b)+' acima da meta.',act:{label:'Ver gastos',act:'goan'}});}
+    if(T.total>b)A.push({id:'over',pr:2,tone:'bad',icon:'alert',title:'Meta do mês ultrapassada',text:'Você gastou '+brl0(T.total)+', '+brl0(T.total-b)+' acima de '+brl0(b)+'.',act:{label:'Ver gastos',act:'goan',tab:'an',an:'mes'}});
+    else if(dn>=5){var proj=T.total/dn*monthDays(nowKey);if(proj>b*1.05)A.push({id:'pace',pr:4,tone:'warn',icon:'alert',title:'Ritmo de gasto acima da meta',text:'No ritmo atual o mês fecha em '+brl0(proj)+', '+brl0(proj-b)+' acima da meta.',act:{label:'Ver gastos',act:'goan',tab:'an',an:'mes'}});}
   }
   var cs=catSpend(S,nowKey);
-  Object.keys(S.budgets||{}).forEach(function(c){var lim=S.budgets[c];if(lim>0&&(cs[c]||0)>lim)A.push({id:'b'+c,pr:3,tone:'warn',icon:'alert',title:'Orçamento de '+c+' estourou',text:brl0(cs[c])+' de '+brl0(lim)+' neste mês.',act:{label:'Ver gastos',act:'goan'}});});
+  Object.keys(S.budgets||{}).forEach(function(c){var lim=S.budgets[c];if(lim>0&&(cs[c]||0)>lim)A.push({id:'b'+c,pr:3,tone:'warn',icon:'alert',title:'Orçamento de '+c+' estourou',text:brl0(cs[c])+' de '+brl0(lim)+' neste mês.',act:{label:'Ver gastos',act:'goan',tab:'an',an:'mes'}});});
   var est=estimateFuel(S,today);
   if(est&&est.stale)A.push({id:'odo',pr:6,tone:'neutral',icon:'gauge',title:'Atualize o km do painel',text:'Seu último km é de '+fmtDate(est.asOf)+'. A autonomia fica mais precisa com o km de hoje.',act:{label:'Atualizar',act:'odo'}});
   var cnt={};fs.forEach(function(f){cnt[f.type]=(cnt[f.type]||0)+1;});
@@ -644,22 +672,50 @@ function buildAlerts(S,today){
 
 /* dados: veiculo, banco, migracao */
 function blankCar(name){return {id:uid(),car:{name:name||'Meu carro',plate:'',tank:50,budget:0,goal:0,odoNow:null},fuelings:[],expenses:[],reminders:[],docs:[],budgets:{},budgetsDemo:false,lastType:'Gasolina',demo:false};}
+function isISODate(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&isoOf(dateOf(v))===v;}
+function cleanNum(v,max){var n=Number(v);return isFinite(n)&&n>=0?Math.min(n,max||1e12):0;}
+function cleanStr(v,max){return String(v==null?'':v).slice(0,max||80);}
 function normalizeCar(s){
-  var b=blankCar();s=s||{};
-  b.id=s.id||b.id;b.car=Object.assign(b.car,s.car||{});
-  ['fuelings','expenses','reminders','docs'].forEach(function(k){b[k]=Array.isArray(s[k])?s[k]:[];});
-  b.budgets=(s.budgets&&typeof s.budgets==='object')?s.budgets:{};b.budgetsDemo=!!s.budgetsDemo;b.lastType=s.lastType||'Gasolina';
+  var b=blankCar();s=(s&&typeof s==='object')?s:{};
+  Object.keys(s).forEach(function(k){if(!(k in b))b[k]=s[k];});
+  b.id=cleanStr(s.id,40)||b.id;b.car=Object.assign(b.car,(s.car&&typeof s.car==='object')?s.car:{});
+  b.car.name=cleanStr(b.car.name,40)||'Meu carro';b.car.plate=cleanStr(b.car.plate,8).toUpperCase();
+  b.car.tank=cleanNum(b.car.tank,500);b.car.budget=cleanNum(b.car.budget,1e9);b.car.goal=cleanNum(b.car.goal,100);
+  if(!(b.car.odoNow&&isISODate(b.car.odoNow.date)&&cleanNum(b.car.odoNow.odo)>0))b.car.odoNow=null;
+  else b.car.odoNow={date:b.car.odoNow.date,odo:Math.round(cleanNum(b.car.odoNow.odo))};
+  b.fuelings=(Array.isArray(s.fuelings)?s.fuelings:[]).filter(function(f){return f&&isISODate(f.date)&&cleanNum(f.odo)>0&&cleanNum(f.liters)>0&&cleanNum(f.total)>0;}).map(function(f){
+    return Object.assign({},f,{id:cleanStr(f.id,40)||uid(),date:f.date,odo:Math.round(cleanNum(f.odo)),liters:cleanNum(f.liters,1000),total:cleanNum(f.total,1e9),
+      price:cleanNum(f.price,1000)||cleanNum(f.total)/cleanNum(f.liters),type:TYPES.indexOf(f.type)>=0?f.type:'Gasolina',full:!!f.full,station:cleanStr(f.station,40)});
+  });
+  b.expenses=(Array.isArray(s.expenses)?s.expenses:[]).filter(function(e){return e&&isISODate(e.date)&&cleanNum(e.value)>0;}).map(function(e){
+    var o=Object.assign({},e,{id:cleanStr(e.id,40)||uid(),date:e.date,cat:CATS.indexOf(e.cat)>=0?e.cat:'Outros',value:cleanNum(e.value,1e9),note:cleanStr(e.note,80)});
+    if(cleanNum(e.odo)>0)o.odo=Math.round(cleanNum(e.odo));else delete o.odo;return o;
+  });
+  b.reminders=(Array.isArray(s.reminders)?s.reminders:[]).filter(function(r){return r&&cleanStr(r.name,40)&&(cleanNum(r.everyKm)>0||cleanNum(r.everyMonths)>0);}).map(function(r){
+    return Object.assign({},r,{id:cleanStr(r.id,40)||uid(),name:cleanStr(r.name,40),everyKm:Math.round(cleanNum(r.everyKm)),everyMonths:Math.round(cleanNum(r.everyMonths)),
+      lastKm:r.lastKm==null?null:Math.round(cleanNum(r.lastKm)),lastDate:isISODate(r.lastDate)?r.lastDate:null});
+  });
+  b.docs=(Array.isArray(s.docs)?s.docs:[]).filter(function(d){return d&&cleanStr(d.name,40)&&isISODate(d.due);}).map(function(d){
+    return Object.assign({},d,{id:cleanStr(d.id,40)||uid(),name:cleanStr(d.name,40),due:d.due,repeat:d.repeat==='year'?'year':'none',note:cleanStr(d.note,80)});
+  });
+  b.budgets={};if(s.budgets&&typeof s.budgets==='object')Object.keys(s.budgets).forEach(function(k){var v=cleanNum(s.budgets[k],1e9);if(v>0)b.budgets[cleanStr(k,40)]=v;});
+  b.budgetsDemo=!!s.budgetsDemo;b.lastType=TYPES.indexOf(s.lastType)>=0?s.lastType:'Gasolina';
   b.demo=b.fuelings.concat(b.expenses,b.reminders,b.docs).some(function(x){return x.demo;});
   return b;
 }
 function normalizeDB(raw){
-  var d={v:2,active:null,cars:[],prefs:{haptics:true,badges:true},lastBackup:null,updatedAt:0};
+  var d={v:2,active:null,cars:[],prefs:{haptics:true,badges:true,theme:'auto',notif:false,notifDay:''},lastBackup:null,updatedAt:0};
+  if(raw&&typeof raw==='object')Object.keys(raw).forEach(function(k){if(!(k in d))d[k]=raw[k];});
   if(raw&&Array.isArray(raw.cars)&&raw.cars.length){
     d.cars=raw.cars.map(normalizeCar);d.active=raw.active;
-    d.prefs=Object.assign(d.prefs,raw.prefs||{});d.lastBackup=raw.lastBackup||null;d.updatedAt=raw.updatedAt||0;
+    d.prefs=Object.assign(d.prefs,(raw.prefs&&typeof raw.prefs==='object')?raw.prefs:{});
+    d.lastBackup=isISODate(raw.lastBackup)?raw.lastBackup:null;d.updatedAt=cleanNum(raw.updatedAt);
   }else if(raw&&Array.isArray(raw.fuelings)){
-    d.cars=[normalizeCar(raw)];d.lastBackup=raw.lastBackup||null;d.updatedAt=raw.updatedAt||0;
+    d.cars=[normalizeCar(raw)];d.lastBackup=isISODate(raw.lastBackup)?raw.lastBackup:null;d.updatedAt=cleanNum(raw.updatedAt);
   }else d.cars=[blankCar()];
+  if(['auto','light','dark'].indexOf(d.prefs.theme)<0)d.prefs.theme='auto';
+  d.prefs.haptics=d.prefs.haptics!==false;d.prefs.badges=d.prefs.badges!==false;d.prefs.notif=!!d.prefs.notif;
+  d.prefs.notifDay=isISODate(d.prefs.notifDay)?d.prefs.notifDay:'';
   if(!d.cars.some(function(c){return c.id===d.active;}))d.active=d.cars[0].id;
   return d;
 }
@@ -706,6 +762,74 @@ function makeDemo(today){
   return {fuelings:F,expenses:E,reminders:R,docs:D,budgets:{'Combustível':750,'Estacionamento':90,'Pedágio':80,'Lavagem':60}};
 }
 
+/* prazos, ritmo de uso e calendario */
+function kmPerDay(S,today){
+  var pts=readingsOf(S);if(pts.length<2)return null;
+  var last=pts[pts.length-1],start=Math.max(pts[0].t,last.t-90),span=last.t-start;
+  if(span<7){start=pts[0].t;span=last.t-start;}
+  if(span<=0)return null;
+  var v=(last.o-odoAt(pts,start))/span;return v>0?v:null;
+}
+function reminderDueDate(r,S,today){
+  var odo=currentOdo(S),dates=[];
+  if(r.everyMonths&&r.lastDate)dates.push(addMonths(r.lastDate,r.everyMonths));
+  if(r.everyKm&&r.lastKm!=null){
+    var left=r.lastKm+r.everyKm-odo,kpd=kmPerDay(S,today);
+    if(left<=0)dates.push(today);
+    else if(kpd>0)dates.push(addDays(today,Math.ceil(left/kpd)));
+  }
+  return dates.length?dates.sort()[0]:null;
+}
+function nextDeadlines(S,today,limit){
+  var odo=currentOdo(S),out=[];
+  S.reminders.forEach(function(r){var st=reminderStatus(r,odo,today),due=reminderDueDate(r,S,today);
+    out.push({kind:'rem',id:r.id,name:r.name,due:due,state:st.state,text:remainText(st),sort:due?dayNum(due):1e12});});
+  S.docs.forEach(function(d){var st=docStatus(d,today);
+    out.push({kind:'doc',id:d.id,name:d.name,due:d.due,state:st.state,text:st.text,sort:dayNum(d.due)});});
+  out.sort(function(a,b){return a.sort-b.sort;});
+  return limit?out.slice(0,limit):out;
+}
+function icsEscape(v){return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');}
+function deadlinesICS(S,today){
+  var lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Meu Carro//Prazos//PT-BR','CALSCALE:GREGORIAN'];
+  nextDeadlines(S,today).filter(function(x){return x.due;}).forEach(function(x){
+    var d=x.due.replace(/-/g,'');
+    lines.push('BEGIN:VEVENT','UID:meucarro-'+x.kind+'-'+x.id+'@local','DTSTAMP:'+today.replace(/-/g,'')+'T120000Z',
+      'DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+addDays(x.due,1).replace(/-/g,''),
+      'SUMMARY:'+icsEscape((x.kind==='doc'?'Documento: ':'Manutenção: ')+x.name+' ('+(S.car.name||'Meu carro')+')'),
+      'DESCRIPTION:'+icsEscape(x.text||''),'BEGIN:VALARM','TRIGGER:-P7D','ACTION:DISPLAY','DESCRIPTION:'+icsEscape(x.name+' em 7 dias'),'END:VALARM',
+      'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:'+icsEscape(x.name+' amanhã'),'END:VALARM','END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');return lines.join('\r\n');
+}
+function normTxt(v){return String(v==null?'':v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function historyItems(S,filter,q,cat){
+  var items=[],qq=normTxt(q||'').trim();
+  if(filter!=='exp')S.fuelings.forEach(function(f){items.push({k:'f',x:f});});
+  if(filter!=='fuel')S.expenses.forEach(function(e){if(!cat||e.cat===cat)items.push({k:'e',x:e});});
+  if(qq)items=items.filter(function(it){var x=it.x;
+    return normTxt(it.k==='f'?[x.type,x.station,x.date,x.odo].join(' '):[x.cat,x.note,x.date,x.odo].join(' ')).indexOf(qq)>=0;});
+  return items.sort(function(a,b){return a.x.date<b.x.date?1:a.x.date>b.x.date?-1:((b.x.odo||0)-(a.x.odo||0));});
+}
+function ownershipStats(S,today){
+  var all=S.fuelings.map(function(f){return f.date;}).concat(S.expenses.map(function(e){return e.date;})).sort();
+  if(!all.length)return null;
+  var fuel=S.fuelings.reduce(function(a,f){return a+f.total;},0),other=S.expenses.reduce(function(a,e){return a+e.value;},0),total=fuel+other;
+  var days=Math.max(1,dayNum(today)-dayNum(all[0])+1),pts=readingsOf(S),km=pts.length>=2?pts[pts.length-1].o-pts[0].o:0;
+  var agg=aggCycles(cycleList(S));
+  return {since:all[0],days:days,total:total,fuel:fuel,other:other,perDay:total/days,perMonth:total/days*30.44,km:km,cpk:km>0?total/km:null,kml:agg?agg.kml:null};
+}
+function reportText(S,key,today){
+  var st=monthStats(S,key),lines=['🚗 '+(S.car.name||'Meu carro')+' — '+cap(monthName(key)),
+    'Gasto no mês: '+brl(st.total)+' (combustível '+brl(st.fuel)+' · outros '+brl(st.other)+')'];
+  if(st.kml)lines.push('Consumo: '+n1(st.kml)+' km/l');
+  if(st.cpk)lines.push('Custo por km: '+brl(st.cpk));
+  if(st.km>0)lines.push('Km rodados: '+nf0.format(st.km)+' km');
+  var nx=nextDeadlines(S,today||todayISO(),3).filter(function(x){return x.state!=='ok'||(x.due&&dayNum(x.due)-dayNum(today||todayISO())<=45);});
+  if(nx.length){lines.push('Próximos prazos:');nx.forEach(function(x){lines.push('• '+x.name+' — '+x.text);});}
+  return lines.join('\n');
+}
+if(typeof module!=='undefined'&&module.exports){module.exports={TYPES:TYPES,CATS:CATS,REM_TEMPLATES:REM_TEMPLATES,parseNum:parseNum,parseKm:parseKm,calc3:calc3,computeCycles:computeCycles,cycleList:cycleList,aggCycles:aggCycles,fuelCompare:fuelCompare,readingsOf:readingsOf,currentOdo:currentOdo,kmInMonth:kmInMonth,odoConflict:odoConflict,previewCycle:previewCycle,monthTotals:monthTotals,catSpend:catSpend,monthStats:monthStats,compareMonths:compareMonths,reminderStatus:reminderStatus,docStatus:docStatus,estimateFuel:estimateFuel,scoreCalc:scoreCalc,ethanolAdvice:ethanolAdvice,tripCalc:tripCalc,timeline:timeline,buildAlerts:buildAlerts,blankCar:blankCar,normalizeCar:normalizeCar,normalizeDB:normalizeDB,toCSV:toCSV,makeDemo:makeDemo,kmPerDay:kmPerDay,reminderDueDate:reminderDueDate,nextDeadlines:nextDeadlines,deadlinesICS:deadlinesICS,historyItems:historyItems,ownershipStats:ownershipStats,reportText:reportText,addDays:addDays,addMonths:addMonths,monthKey:monthKey,shiftMonth:shiftMonth,dayNum:dayNum};}
 </script>
 <script>
 (function(){
@@ -742,6 +866,9 @@ const IC={
   repeat:'<path d="M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4"/>',
   route:'<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>',
   swap:'<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2 2 0 0 0 4 0"/>',
   img:'<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M5 18l5-5 4 4 2-2 3 3"/>'
 };
 function ic(n,s){s=s||22;return '<svg class="i" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(IC[n]||'')+'</svg>';}
@@ -756,17 +883,19 @@ function seedDB(){
   return d;
 }
 function loadDB(){
-  try{const r=localStorage.getItem(KEY2);if(r)return normalizeDB(JSON.parse(r));}catch(e){}
+  try{const r=localStorage.getItem(KEY2);if(r)return normalizeDB(JSON.parse(r));}catch(e){try{const r=localStorage.getItem(KEY2);if(r)localStorage.setItem(KEY2+'.corrompido',r);}catch(_){}}
   try{const r=localStorage.getItem(KEY1);if(r)return normalizeDB(JSON.parse(r));}catch(e){}
   return seedDB();
 }
+function applyTheme(){const t=DB.prefs.theme;if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches)?'#0A121A':'#0A5B84';}
 function persistLocal(){try{localStorage.setItem(KEY2,JSON.stringify(DB));}catch(e){}}
 function refreshDemo(){DB.cars.forEach(c=>{c.demo=c.fuelings.concat(c.expenses,c.reminders,c.docs).some(x=>x.demo);});}
 function save(){refreshDemo();DB.updatedAt=Date.now();persistLocal();cloudPush();}
 function buzz(ms){if(DB.prefs.haptics&&navigator.vibrate){try{navigator.vibrate(ms||10);}catch(e){}}}
 
-const ui={tab:'hoje',an:'mes',cmp:'prev',per:'3',hist:'all',month:monthKey(todayISO()),day:null,scoreOpen:false,confirm:null,tool:{}};
-let sh=null,undo=null,dl=null;
+const ui={tab:'hoje',an:'mes',cmp:'prev',per:'3',hist:'all',q:'',cat:'',month:monthKey(todayISO()),day:null,scoreOpen:false,confirm:null,tool:{}};
+let sh=null,undo=null,dl=null,sheetHistory=false,sheetReturnFocus=null;
 
 /* ---------- nuvem (opcional) ---------- */
 const cloud={ref:null,state:'off',timer:null,busy:false,dirty:false};
@@ -844,7 +973,7 @@ function headerHTML(){
 function bannerHTML(today){
   let h='';
   if(S.demo)h+='<div class="banner"><span>Você está vendo <b>dados de exemplo</b>. Limpe para começar com os seus.</span><button class="btn" data-act="cleardemo">Limpar</button></div>';
-  if(STANDALONE&&!S.demo&&S.fuelings.length>=3&&(!DB.lastBackup||dayNum(today)-dayNum(DB.lastBackup)>30))h+='<div class="banner"><span>Faça um backup. Seus dados ficam só neste aparelho.</span><button class="btn" data-act="tab" data-tab="set">Abrir</button></div>';
+  if(STANDALONE&&!S.demo&&(S.fuelings.length+S.expenses.length)>=3&&(!DB.lastBackup||dayNum(today)-dayNum(DB.lastBackup)>30))h+='<div class="banner"><span>'+(DB.lastBackup?'Seu último backup foi há '+(dayNum(today)-dayNum(DB.lastBackup))+' dias.':'Você ainda não fez backup.')+' Seus dados ficam neste aparelho.</span><button class="btn" data-act="exportjson">Backup</button></div>';
   return h;
 }
 
@@ -856,7 +985,7 @@ function heroFuel(today){
   }
   const pct=Math.round(est.pct*100),n=Math.floor(est.days==null?0:est.days);
   const sub=est.usable<=0?'Hora de abastecer':est.days==null?'Sem ritmo de uso para prever a data':n<1?'Abasteça hoje ou amanhã':'Abasteça em ~'+n+(n===1?' dia':' dias')+' · '+fmtDay(est.date);
-  return '<section class="card hero"><div class="hrow"><div class="htxt"><div class="kicker">Autonomia estimada</div><div class="bignum">'+cnt(Math.round(est.range))+'<small> km</small></div><p class="hsub">'+esc(sub)+'</p></div>'+
+  return '<section class="card hero"><div class="hrow"><button class="htxt" data-act="go" data-tab="an" data-an="per" aria-label="Ver consumo e autonomia nas análises" style="background:none;border:0;color:inherit;text-align:left;cursor:pointer;padding:0"><span class="kicker" style="display:block">Autonomia estimada</span><span class="bignum" style="display:block">'+cnt(Math.round(est.range))+'<small> km</small></span><span class="hsub" style="display:block">'+esc(sub)+'</span></button>'+
     ring(pct,pct<20?'low':'','<b>'+cnt(pct)+'<small style="font-size:14px">%</small></b><span>tanque</span>',false)+'</div>'+
     '<p class="hfoot">Cerca de '+n1(est.rem)+' L de '+nf0.format(est.tank)+' L · '+n1(est.kml)+' km/l · base no km de '+fmtDate(est.asOf)+'</p>'+
     '<div class="hbtns"><button class="btn ghost" data-act="odo">Atualizar km</button><button class="btn light" data-act="add">Abastecer</button></div></section>';
@@ -866,14 +995,14 @@ function scoreCard(today){
   const tone=sc.score>=70?'good':sc.score>=50?'':'warn';
   let h='<section class="card"><button class="score" data-act="scoreopen" aria-expanded="'+ui.scoreOpen+'">'+ring(sc.score,'sc '+tone,'<b>'+cnt(sc.score)+'</b>',true)+
     '<span class="st"><b>Eficiência: '+esc(sc.label)+'</b><span>'+esc(sc.tip)+'</span></span>'+ic(ui.scoreOpen?'chevd':'chevr',18)+'</button>';
-  if(ui.scoreOpen)h+='<div class="pillars">'+sc.pillars.map(p=>'<div class="pl"><div class="pt">'+esc(p.label)+'<span>'+Math.round(p.v)+'/100</span></div><div class="bar"><i class="'+(p.v>=70?'ok':p.v>=45?'warn':'bad')+'" style="width:'+p.v.toFixed(0)+'%"></i></div><p>'+esc(p.note)+'</p></div>').join('')+'</div>';
+  if(ui.scoreOpen)h+='<div class="pillars">'+sc.pillars.map(p=>'<button class="pl catbtn" data-act="go" data-tab="an" data-an="'+(p.k==='orc'?'mes':'per')+'" aria-label="Ver '+esc(p.label)+' nas análises"><div class="pt">'+esc(p.label)+'<span>'+Math.round(p.v)+'/100</span></div><div class="bar"><i class="'+(p.v>=70?'ok':p.v>=45?'warn':'bad')+'" style="width:'+p.v.toFixed(0)+'%"></i></div><p>'+esc(p.note)+'</p></button>').join('')+'</div>';
   return h+'</section>';
 }
 function monthCard(key,today,link){
   const T=monthTotals(S,key),b=+S.car.budget||0,over=b>0&&T.total>b,denom=Math.max(b,T.total)||1,nowKey=monthKey(today);
   let h='<section class="card mcard"><div class="kicker">Gasto em '+esc(monthName(key))+'</div><div class="big"><span class="cur">R$</span>'+cnt(T.total)+'</div>'+
     '<div class="bar" role="img" aria-label="Combustível e outros gastos"><i class="seg-fuel" style="width:'+(T.fuel/denom*100)+'%"></i><i class="seg-other" style="width:'+(T.other/denom*100)+'%"></i>'+(over?'<b class="mk" style="left:'+(b/denom*100)+'%"></b>':'')+'</div>'+
-    '<div class="legend"><span><i class="seg-fuel"></i>Combustível '+brl0(T.fuel)+'</span><span><i class="seg-other"></i>Outros '+brl0(T.other)+'</span></div>';
+     '<div class="legend"><button data-act="go" data-tab="hist" data-hist="fuel" aria-label="Ver abastecimentos"><i class="seg-fuel"></i>Combustível '+brl0(T.fuel)+'</button><button data-act="go" data-tab="hist" data-hist="exp" aria-label="Ver outros gastos"><i class="seg-other"></i>Outros '+brl0(T.other)+'</button></div>';
   if(b>0){
     h+='<p class="line2">'+(over?'<strong class="bad">'+brl0(T.total-b)+' acima</strong> da meta de '+brl0(b):'<strong>'+brl0(b-T.total)+'</strong> restantes da meta de '+brl0(b));
     const dn=+today.slice(8);
@@ -885,7 +1014,7 @@ function monthCard(key,today,link){
 }
 function alertsCard(today){
   const list=buildAlerts(S,today).slice(0,3);if(!list.length)return '';
-  return '<section class="card"><div class="ch-h"><h3>Para ficar de olho</h3></div><div class="alerts">'+list.map(a=>'<div class="al '+a.tone+'"><span class="ai">'+ic(a.icon,20)+'</span><span class="at"><b>'+esc(a.title)+'</b><span>'+esc(a.text)+'</span></span>'+(a.act?'<button class="btn" data-act="'+a.act.act+'" data-id="'+esc(a.act.id||'')+'">'+esc(a.act.label)+'</button>':'')+'</div>').join('')+'</div></section>';
+  return '<section class="card"><div class="ch-h"><h3>Para ficar de olho</h3></div><div class="alerts">'+list.map(a=>{const dest=a.id&&a.id[0]==='r'?'data-act="remedit" data-id="'+esc(a.id.slice(1))+'"':a.id&&a.id[0]==='d'?'data-act="docedit" data-id="'+esc(a.id.slice(1))+'"':a.id==='odo'?'data-act="odo"':'data-act="go" data-tab="an" data-an="mes"';return '<div class="al '+a.tone+'"><button class="albtn" style="flex:1" '+dest+' aria-label="Abrir '+esc(a.title)+'"><span class="ai">'+ic(a.icon,20)+'</span><span class="at"><b>'+esc(a.title)+'</b><span>'+esc(a.text)+'</span></span></button>'+(a.act?'<button class="btn" data-act="'+a.act.act+'" data-id="'+esc(a.act.id||'')+'">'+esc(a.act.label)+'</button>':'')+'</div>';}).join('')+'</div></section>';
 }
 function marksCard(today){
   if(!DB.prefs.badges)return '';
@@ -894,13 +1023,25 @@ function marksCard(today){
   const st=budgetStreak(S,today);if(st>=1)m.push(st+(st===1?' mês':' meses')+' dentro da meta');
   const odo=currentOdo(S);if(odo>0)m.push(kmf(odo)+' no painel');
   if(!m.length)return '';
-  return '<section class="card flat"><div class="ch-h"><h3>Suas marcas</h3></div><div class="marks">'+m.map(t=>'<span class="mark">'+ic('trophy',16)+esc(t)+'</span>').join('')+'</div></section>';
+  return '<section class="card flat"><div class="ch-h"><h3>Suas marcas</h3></div><div class="marks">'+m.map(t=>'<button class="mark" data-act="go" data-tab="'+(t.indexOf('painel')>=0?'carro':t.indexOf('meta')>=0?'an':'hist')+'" data-an="mes" data-hist="fuel">'+ic('trophy',16)+esc(t)+'</button>').join('')+'</div></section>';
+}
+function quickActions(){
+  return '<nav class="qacts" aria-label="Ações rápidas">'+
+  '<button class="qact" data-act="addfuel">'+ic('pump',24)+'Abastecer</button>'+
+  '<button class="qact" data-act="addexp">'+ic('coin',24)+'Gasto</button>'+
+  '<button class="qact" data-act="remnew">'+ic('wrench',24)+'Manutenção</button>'+
+  '<button class="qact" data-act="docnew">'+ic('doc',24)+'Documento</button></nav>';
+}
+function deadlinesCard(today){
+  const list=nextDeadlines(S,today,3);if(!list.length)return '';
+  return '<section class="card"><div class="ch-h"><h3>Próximos prazos</h3><button class="link" style="margin:0" data-act="go" data-tab="carro">Ver carro '+ic('chevr',16)+'</button></div>'+
+  list.map(x=>'<button class="dlrow '+x.state+'" data-act="'+(x.kind==='rem'?'remedit':'docedit')+'" data-id="'+esc(x.id)+'" aria-label="Abrir '+esc(x.name)+'"><span class="ai">'+ic(x.kind==='rem'?'wrench':'doc',20)+'</span><span class="at"><b>'+esc(x.name)+'</b><span>'+esc(x.text)+(x.due?' · '+esc(fmtDate(x.due)):'')+'</span></span><span class="pill '+x.state+'">'+(x.state==='late'?'Atrasado':x.state==='soon'?'Em breve':'Em dia')+'</span></button>').join('')+'</section>';
 }
 function viewHoje(){
   const today=todayISO();
   let h=bannerHTML(today);
   if(!S.fuelings.length&&!S.expenses.length)return h+'<section class="card hero"><div class="kicker">Bem-vindo</div><div class="bignum" style="font-size:40px">Vamos começar</div><p class="hsub">Lance o primeiro abastecimento para ver autonomia, consumo e custo por km.</p><div class="hbtns"><button class="btn light" data-act="add">Primeiro abastecimento</button></div></section>'+alertsCard(today);
-  return h+heroFuel(today)+scoreCard(today)+monthCard(monthKey(today),today,true)+alertsCard(today)+marksCard(today);
+  return h+heroFuel(today)+quickActions()+deadlinesCard(today)+scoreCard(today)+monthCard(monthKey(today),today,true)+alertsCard(today)+marksCard(today);
 }
 
 /* ---------- graficos ---------- */
@@ -937,7 +1078,7 @@ function barChart(nowKey,sel,count){
 }
 function consumoCard(n){
   const list=cycleList(S).slice(-(n||12)),goal=+S.car.goal>0?+S.car.goal:0;
-  return '<section class="card"><div class="ch-h"><h3>Consumo por tanque</h3><span class="hint">'+(list.length>=2?'toque e arraste':'km/l')+(goal>0?' · tracejado = meta':'')+'</span></div>'+(list.length>=2?lineChart('c'+list.length,list,goal):'<p class="hint">O gráfico aparece com dois ciclos de tanque cheio.</p>')+'</section>';
+  return '<section class="card"><div class="ch-h"><button class="catbtn" style="width:auto" data-act="go" data-tab="hist" data-hist="fuel"><h3>Consumo por tanque</h3></button><span class="hint">'+(list.length>=2?'toque e arraste':'km/l')+(goal>0?' · tracejado = meta':'')+'</span></div>'+(list.length>=2?lineChart('c'+list.length,list,goal):'<p class="hint">O gráfico aparece com dois ciclos de tanque cheio.</p>')+'</section>';
 }
 function catsCard(spend,limits,title){
   const lim=limits||{},names=Object.keys(spend).filter(n=>spend[n]>0);
@@ -949,10 +1090,10 @@ function catsCard(spend,limits,title){
     const v=spend[n]||0,l=lim[n]||0;
     if(l>0){
       const p=v/l,cls=p>1?'bad':p>0.85?'warn':'ok';
-      return '<div class="cat"><div class="ct"><span>'+esc(n)+'</span><b>'+brl(v)+' <span>de '+brl0(l)+'</span></b></div><div class="bar"><i class="'+cls+'" style="width:'+Math.min(100,p*100).toFixed(1)+'%"></i></div><p class="cs">'+(p>1?'<b class="bad">Passou '+brl0(v-l)+'</b>':'Restam <b>'+brl0(l-v)+'</b>')+'</p></div>';
+      return '<button class="cat catbtn" data-act="gocat" data-cat="'+esc(n)+'" aria-label="Ver gastos de '+esc(n)+'"><div class="ct"><span>'+esc(n)+'</span><b>'+brl(v)+' <span>de '+brl0(l)+'</span></b></div><div class="bar"><i class="'+cls+'" style="width:'+Math.min(100,p*100).toFixed(1)+'%"></i></div><p class="cs">'+(p>1?'<b class="bad">Passou '+brl0(v-l)+'</b>':'Restam <b>'+brl0(l-v)+'</b>')+'</p></button>';
     }
     const pc=v/total*100;
-    return '<div class="cat"><div class="ct"><span>'+esc(n)+'</span><b>'+brl(v)+' <span>'+Math.round(pc)+'%</span></b></div><div class="bar"><i class="'+(n==='Combustível'?'seg-fuel':'seg-other')+'" style="width:'+pc.toFixed(1)+'%"></i></div></div>';
+    return '<button class="cat catbtn" data-act="gocat" data-cat="'+esc(n)+'" aria-label="Ver gastos de '+esc(n)+'"><div class="ct"><span>'+esc(n)+'</span><b>'+brl(v)+' <span>'+Math.round(pc)+'%</span></b></div><div class="bar"><i class="'+(n==='Combustível'?'seg-fuel':'seg-other')+'" style="width:'+pc.toFixed(1)+'%"></i></div></button>';
   }).join('')+'</div></section>';
 }
 function calCard(key){
@@ -968,7 +1109,7 @@ function calCard(key){
   if(ui.day&&monthKey(ui.day)===key){
     const x=dt[+ui.day.slice(8)];
     h+='<div class="dayd"><div class="dh"><b>'+esc(fmtDay(ui.day))+'</b><button class="btn" style="min-height:36px;padding:0 12px;font-size:13px" data-act="dayadd" data-d="'+ui.day+'">Lançar neste dia</button></div>';
-    if(x)h+=x.items.map(it=>it.k==='f'?'<div class="dr"><span>'+esc(it.x.type)+' · '+n1(it.x.liters)+' L'+(it.x.station?' · '+esc(it.x.station):'')+'</span><b>'+brl(it.x.total)+'</b></div>':'<div class="dr"><span>'+esc(it.x.cat)+(it.x.note?' · '+esc(it.x.note):'')+'</span><b>'+brl(it.x.value)+'</b></div>').join('');
+    if(x)h+=x.items.map(it=>it.k==='f'?'<button class="dr catbtn" data-act="edit" data-k="f" data-id="'+esc(it.x.id)+'"><span>'+esc(it.x.type)+' · '+n1(it.x.liters)+' L'+(it.x.station?' · '+esc(it.x.station):'')+'</span><b>'+brl(it.x.total)+'</b></button>' :'<button class="dr catbtn" data-act="edit" data-k="e" data-id="'+esc(it.x.id)+'"><span>'+esc(it.x.cat)+(it.x.note?' · '+esc(it.x.note):'')+'</span><b>'+brl(it.x.value)+'</b></button>').join('');
     else h+='<p class="hint">Nenhum lançamento neste dia.</p>';
     h+='</div>';
   }
@@ -983,10 +1124,10 @@ function anMes(){
   const today=todayISO(),nowKey=monthKey(today),key=ui.month,T=monthTotals(S,key),kmM=kmInMonth(readingsOf(S),key);
   const cpk=kmM>0?T.total/kmM:null;
   return monthNav(key,nowKey)+monthCard(key,today,false)+calCard(key)+
-    '<div class="grid2"><section class="card stat"><div class="kicker">Custo por km</div><div class="v">'+(cpk!=null?brl(cpk):'—')+'</div><div class="s">'+(kmM>0?'combustível '+brl(T.fuel/kmM):'sem km no mês')+'</div></section>'+
-    '<section class="card stat"><div class="kicker">Preço do litro</div><div class="v">'+(T.liters>0?brl(T.fuel/T.liters):'—')+'</div><div class="s">'+(T.liters>0?n1(T.liters)+' L no mês':'sem abastecimentos')+'</div></section>'+
-    '<section class="card stat"><div class="kicker">Km rodados</div><div class="v">'+(kmM>0?nf0.format(kmM)+' <small>km</small>':'—')+'</div><div class="s">estimado pelo painel</div></section>'+
-    '<section class="card stat"><div class="kicker">Abastecimentos</div><div class="v">'+T.cnt+'</div><div class="s">'+(T.cnt?'média de '+brl0(T.fuel/T.cnt)+' cada':'nenhum no mês')+'</div></section></div>'+
+    '<div class="grid2"><button class="card stat statbtn clickable" data-act="go" data-tab="hist" data-hist="all"><div class="kicker">Custo por km</div><div class="v">'+(cpk!=null?brl(cpk):'—')+'</div><div class="s">'+(kmM>0?'combustível '+brl(T.fuel/kmM):'sem km no mês')+'</div></button>'+
+    '<button class="card stat statbtn clickable" data-act="go" data-tab="hist" data-hist="fuel"><div class="kicker">Preço do litro</div><div class="v">'+(T.liters>0?brl(T.fuel/T.liters):'—')+'</div><div class="s">'+(T.liters>0?n1(T.liters)+' L no mês':'sem abastecimentos')+'</div></button>'+
+    '<button class="card stat statbtn clickable" data-act="go" data-tab="carro"><div class="kicker">Km rodados</div><div class="v">'+(kmM>0?nf0.format(kmM)+' <small>km</small>':'—')+'</div><div class="s">estimado pelo painel</div></section>'+
+    '<section class="card stat"><div class="kicker">Abastecimentos</div><div class="v">'+T.cnt+'</div><div class="s">'+(T.cnt?'média de '+brl0(T.fuel/T.cnt)+' cada':'nenhum no mês')+'</div></button></div>'+
     catsCard(catSpend(S,key),S.budgets,Object.keys(S.budgets||{}).some(k=>S.budgets[k]>0)?'Orçamento por categoria':'Para onde foi o dinheiro')+consumoCard(12);
 }
 function anPer(){
@@ -1006,7 +1147,13 @@ function anPer(){
     '<p class="hfoot" style="border:0;padding-top:10px;margin-top:0">Combustível '+brl0(tot.fuel/mcount)+'/mês · Outros '+brl0(tot.other/mcount)+'/mês<br>Seguro, IPVA, manutenção e peças: '+brl0(fixed/mcount)+'/mês<br>Projeção para 12 meses: '+brl0(avg*12)+'</p>'+
     '<dl class="trio"><div><dt>Total gasto</dt><dd>'+brl0(tot.total)+'</dd></div><div><dt>Custo por km</dt><dd>'+(kmP>0?brl(tot.total/kmP):'—')+'</dd></div><div><dt>Consumo</dt><dd>'+(agg?n1(agg.kml)+' <small>km/l</small>':'—')+'</dd></div></dl></section>'+
     '<section class="card"><div class="ch-h"><h3>Gastos por mês</h3><span class="hint">toque para abrir o mês</span></div>'+barChart(nowKey,'',Math.max(3,Math.min(12,keys.length)))+'<div class="legend"><span><i class="seg-fuel"></i>Combustível</span><span><i class="seg-other"></i>Outros</span></div></section>'+
-    consumoCard(16)+catsCard(spend,null,'Para onde foi o dinheiro');
+    consumoCard(16)+catsCard(spend,null,'Para onde foi o dinheiro')+ownershipCard(today);
+}
+function ownershipCard(today){
+  const o=ownershipStats(S,today);if(!o)return '';
+  return '<section class="card"><div class="ch-h"><h3>Custo de ter o carro</h3><span class="hint">desde '+esc(fmtDate(o.since))+'</span></div>'+
+  '<div class="grid2"><button class="card stat statbtn clickable" data-act="go" data-tab="hist" data-hist="all"><div class="kicker">Total registrado</div><div class="v">'+brl0(o.total)+'</div><div class="s">'+brl0(o.perDay)+' por dia · '+brl0(o.perMonth)+'/mês</div></button>'+
+  '<button class="card stat statbtn clickable" data-act="go" data-tab="hist" data-hist="fuel"><div class="kicker">Custo total por km</div><div class="v">'+(o.cpk?brl(o.cpk):'—')+'</div><div class="s">'+(o.km>0?nf0.format(o.km)+' km acompanhados':'sem km suficiente')+(o.kml?' · '+n1(o.kml)+' km/l':'')+'</div></button></div></section>';
 }
 function deltaPill(d,lowerIsGood,fmt){
   if(Math.abs(d)<0.005)return '<span class="delta flat">igual</span>';
@@ -1023,7 +1170,7 @@ function anCmp(){
   const mrow=(nm,a,b,fmtv,lowerGood,fmtd)=>(a==null&&b==null)?'':'<div class="cr"><span class="nm">'+nm+'</span><span class="vv"><b>'+(a==null?'—':fmtv(a))+'</b>'+(b==null?'—':fmtv(b))+(a!=null&&b!=null?deltaPill(a-b,lowerGood,fmtd):'')+'</span></div>';
   h+='<section class="card"><div class="ch-h"><h3>Em números</h3></div><div class="cmp">'+
     mrow('Km rodados',A.km>0?A.km:null,B.km>0?B.km:null,kmf,false,kmf)+mrow('Consumo',A.kml,B.kml,v=>n1(v)+' km/l',false,v=>n1(v))+mrow('Preço do litro',A.ppl,B.ppl,brl,true,brl)+mrow('Custo por km',A.cpk,B.cpk,brl,true,brl)+'</div></section>';
-  h+='<section class="card"><div class="ch-h"><h3>Por categoria</h3></div><div class="cmp">'+c.rows.map(r=>'<div class="cr"><span class="nm">'+esc(r.name)+'</span><span class="vv"><b>'+brl0(r.a)+'</b>'+brl0(r.b)+deltaPill(r.a-r.b,true,brl0)+'</span></div>').join('')+'</div></section>';
+  h+='<section class="card"><div class="ch-h"><h3>Por categoria</h3></div><div class="cmp">'+c.rows.map(r=>'<button class="cr catbtn" data-act="gocat" data-cat="'+esc(r.name)+'"><span class="nm">'+esc(r.name)+'</span><span class="vv"><b>'+brl0(r.a)+'</b>'+brl0(r.b) +deltaPill(r.a-r.b,true,brl0)+'</span></button>').join('')+'</div></section>';
   return h;
 }
 function anTools(){
@@ -1039,7 +1186,9 @@ function anTools(){
     '<div class="field" style="margin-bottom:12px"><span class="lb">Combustível</span>'+chipsRow(TYPES.map(t=>[t,t]),tt,'tripfuel',false)+'</div>'+
     '<div class="fgrid3"><div class="field"><label for="trip-pr">R$/L</label><input id="trip-pr" inputmode="decimal" value="'+numStr(price)+'"></div><div class="field"><label for="trip-kml">km/l</label><input id="trip-kml" inputmode="decimal" value="'+numStr(kml)+'"></div><div class="field"><label for="trip-toll">Pedágio R$</label><input id="trip-toll" inputmode="decimal" value="'+numStr(tool.toll||'')+'" placeholder="0"></div></div>'+
     '<div class="field" style="margin-top:12px"><label for="trip-ppl">Dividir entre (pessoas)</label><input id="trip-ppl" inputmode="numeric" value="'+(tool.ppl||1)+'"></div><div id="trip-res"></div></section>'+
-    '<section class="card tool"><div class="toolrow"><span class="ti">'+ic('img',22)+'</span><span class="tt"><b>Relatório do mês</b><span>Imagem pronta para compartilhar</span></span><button class="btn" data-act="report">Criar</button></div></section>';
+    '<section class="card tool"><div class="toolrow"><span class="ti">'+ic('img',22)+'</span><span class="tt"><b>Relatório do mês</b><span>Imagem pronta para compartilhar</span></span><button class="btn" data-act="report">Criar</button></div>'+
+    '<div class="toolrow" style="margin-top:16px"><span class="ti">'+ic('share',22)+'</span><span class="tt"><b>Resumo em texto</b><span>Gasto, consumo e próximos prazos</span></span><button class="btn" data-act="reporttext">Compartilhar</button></div>'+
+    '<div class="toolrow" style="margin-top:16px"><span class="ti">'+ic('cal',22)+'</span><span class="tt"><b>Prazos no calendário</b><span>Manutenção e documentos com avisos</span></span><button class="btn" data-act="exportics">Exportar</button></div></section>';
 }
 function updEth(){
   const out=$('#eth-res');if(!out)return;
@@ -1063,22 +1212,23 @@ function updTrip(){
 /* ---------- HISTORICO ---------- */
 function viewHist(){
   const cyc=computeCycles(S.fuelings),goal=+S.car.goal>0?+S.car.goal:0;
-  let h=chipsRow([['all','Tudo'],['fuel','Abastecimentos'],['exp','Gastos'],['line','Linha do tempo']],ui.hist,'filter',true);
+  let h='<label class="search">'+ic('search',20)+'<input id="hist-q" type="search" placeholder="Buscar posto, categoria, observação…" value="'+esc(ui.q)+'" aria-label="Buscar no histórico">'+(ui.q||ui.cat?'<button data-act="clearsearch">Limpar</button>':'')+'</label>'+
+    chipsRow([['all','Tudo'],['fuel','Abastecimentos'],['exp','Gastos'],['line','Linha do tempo']],ui.hist,'filter',true)+
+    (ui.cat?'<div class="banner"><span>Mostrando só <b>'+esc(ui.cat)+'</b></span><button class="btn" data-act="clearsearch">Limpar filtro</button></div>':'');
   if(ui.hist==='line'){
     const ev=timeline(S);
     if(!ev.length)return h+'<section class="card empty"><h3>Sua história começa aqui</h3><p>Marcos de km, manutenções e recordes aparecem conforme você lança dados.</p></section>';
-    return h+'<section class="card"><div class="tl">'+ev.map(e=>'<div class="te"><span class="tic">'+ic(e.icon,16)+'</span><span class="tx"><b>'+esc(e.title)+'</b><span>'+esc(fmtDate(e.date))+(e.sub?' · '+esc(e.sub):'')+'</span></span></div>').join('')+'</div></section>';
+    return h+'<section class="card"><div class="tl">'+ev.map(e=>e.id?'<button class="te tebtn" data-act="edit" data-k="'+e.k+'" data-id="'+esc(e.id)+'"><span class="tic">'+ic(e.icon,16)+'</span><span class="tx"><b>'+esc(e.title)+'</b><span>'+esc(fmtDate(e.date))+(e.sub?' · '+esc(e.sub):'')+'</span></span></button>':'<div class="te"><span class="tic">'+ic(e.icon,16)+'</span><span class="tx"><b>'+esc(e.title)+'</b><span>'+esc(fmtDate(e.date))+(e.sub?' · '+esc(e.sub):'')+'</span></span></div>').join('')+'</div></section>';
   }
-  const items=[];
-  if(ui.hist!=='exp')S.fuelings.forEach(f=>items.push({k:'f',x:f}));
-  if(ui.hist!=='fuel')S.expenses.forEach(e=>items.push({k:'e',x:e}));
-  items.sort((a,b)=>a.x.date<b.x.date?1:a.x.date>b.x.date?-1:((b.x.odo||0)-(a.x.odo||0)));
-  if(!items.length)return h+'<section class="card empty"><h3>Nada por aqui ainda</h3><p>Toque no botão + para lançar um abastecimento ou um gasto.</p></section>';
+  const items=historyItems(S,ui.hist,ui.q,ui.cat);
+  if(!items.length)return h+'<section class="card empty"><h3>'+(ui.q||ui.cat?'Nada encontrado':'Nada por aqui ainda')+'</h3><p>'+(ui.q||ui.cat?'Tente outro termo ou limpe o filtro.':'Toque no botão + para lançar um abastecimento ou um gasto.')+'</p>'+(ui.q||ui.cat?'<button class="btn" data-act="clearsearch">Limpar filtro</button>':'<button class="btn primary" data-act="add">Novo lançamento</button>')+'</section>';
+  const totF=items.reduce((a,it)=>a+(it.k==='f'?it.x.total:it.x.value),0);
+  h+='<p class="hint" style="margin:0 4px">'+items.length+(items.length===1?' lançamento':' lançamentos')+' · '+brl(totF)+(ui.q||ui.cat?' neste filtro':' no total')+'</p>';
   const groups={},order=[];
   items.forEach(it=>{const m=monthKey(it.x.date);if(!groups[m]){groups[m]=[];order.push(m);}groups[m].push(it);});
   order.forEach(m=>{
     const sum=groups[m].reduce((a,it)=>a+(it.k==='f'?it.x.total:it.x.value),0);
-    h+='<div><div class="mh"><h3>'+esc(cap(monthName(m)))+'</h3><span>'+brl(sum)+'</span></div><div class="rows">'+groups[m].map(it=>{
+    h+='<div><button class="mh catbtn" data-act="gomonth" data-m="'+m+'" aria-label="Ver análises de '+esc(monthName(m))+'" style="width:100%"><h3>'+esc(cap(monthName(m)))+'</h3><span>'+brl(sum)+' '+ic('chevr',14)+'</span></button><div class="rows">'+groups[m].map(it=>{
       const x=it.x,d=x.date.split('-'),dm='<span class="rd"><b>'+d[2]+'</b><small>'+esc(monthShort(m))+'</small></span>';
       if(it.k==='f'){
         const c=cyc[x.id],cls=c&&goal>0?(c.kml>=goal?'good':'warnc'):'';
@@ -1093,15 +1243,17 @@ function viewHist(){
 /* ---------- CARRO ---------- */
 function viewCarro(){
   const today=todayISO(),odo=currentOdo(S);
-  let h='<section class="card"><div class="odohead"><div><div class="kicker">Km atual</div><div class="num">'+(odo?cnt(odo):'—')+'</div></div><button class="btn" data-act="odo">Atualizar</button></div></section>';
+  const kpd=kmPerDay(S,today);
+  let h='<section class="card"><div class="odohead"><button class="catbtn" style="width:auto" data-act="go" data-tab="hist" data-hist="fuel" aria-label="Ver abastecimentos e km"><span class="kicker" style="display:block">Km atual</span><span class="num" style="display:block">'+(odo?cnt(odo):'—')+'</span>'+(kpd?'<span class="hint">cerca de '+nf0.format(kpd)+' km por dia</span>':'')+'</button><button class="btn" data-act="odo">Atualizar</button></div></section>';
   h+='<div class="ch-h" style="margin:6px 4px -4px"><h3>Manutenção</h3></div>';
   const rems=S.reminders.map(r=>({r:r,st:reminderStatus(r,odo,today)})).sort((a,b)=>{const o={late:0,soon:1,ok:2};return o[a.st.state]-o[b.st.state]||b.st.use-a.st.use;});
   if(!rems.length)h+='<section class="card empty"><h3>Nenhum lembrete</h3><p>Cadastre óleo, pneus, correia e revisão. O app avisa quando a hora estiver chegando.</p></section>';
   rems.forEach(x=>{
     const r=x.r,st=x.st,every=[];
     if(r.everyKm)every.push('a cada '+kmf(r.everyKm));if(r.everyMonths)every.push('a cada '+r.everyMonths+' meses');
-    h+='<article class="card rem"><div class="rh"><h3>'+esc(r.name)+'</h3><span class="pill '+st.state+'">'+(st.state==='late'?'Atrasado':st.state==='soon'?'Em breve':'Em dia')+'</span></div><div class="bar" role="img" aria-label="Uso do intervalo"><i class="'+(st.state==='late'?'bad':st.state==='soon'?'warn':'ok')+'" style="width:'+(st.use*100).toFixed(0)+'%"></i></div>'+
-      '<p class="rs"><b style="color:var(--ink)">'+esc(remainText(st)||'Sem prazo definido')+'</b></p><p class="rs">Última vez: '+(r.lastDate?fmtDate(r.lastDate):'—')+(r.lastKm!=null?' · '+kmf(r.lastKm):'')+'</p><p class="rs">'+esc(every.join(' ou '))+'</p>'+
+    const due=reminderDueDate(r,S,today);
+    h+='<article class="card rem"><div class="rh"><button class="catbtn" style="width:auto" data-act="remedit" data-id="'+esc(r.id)+'"><h3>'+esc(r.name)+'</h3></button><span class="pill '+st.state+'">'+(st.state==='late'?'Atrasado':st.state==='soon'?'Em breve':'Em dia')+'</span></div><div class="bar" role="img" aria-label="Uso do intervalo"><i class="'+(st.state==='late'?'bad':st.state==='soon'?'warn':'ok')+'" style="width:'+(st.use*100).toFixed(0)+'%"></i></div>'+
+      '<p class="rs"><b style="color:var(--ink)">'+esc(remainText(st)||'Sem prazo definido')+'</b></p><p class="rs">Última vez: '+(r.lastDate?fmtDate(r.lastDate):'—')+(r.lastKm!=null?' · '+kmf(r.lastKm):'')+'</p><p class="rs">'+esc(every.join(' ou '))+(due?' · previsão: '+esc(fmtDate(due)):'')+'</p>'+
       '<div class="rbtn"><button class="btn primary" data-act="remdone" data-id="'+esc(r.id)+'">Feito agora</button><button class="btn" data-act="remedit" data-id="'+esc(r.id)+'">Editar</button></div></article>';
   });
   h+='<button class="btn block" data-act="remnew">Novo lembrete</button>';
@@ -1110,10 +1262,10 @@ function viewCarro(){
   if(!docs.length)h+='<section class="card empty"><h3>Nenhum documento</h3><p>Cadastre IPVA, licenciamento, seguro e CNH para receber avisos antes do vencimento.</p></section>';
   docs.forEach(d=>{
     const st=docStatus(d,today);
-    h+='<article class="card rem"><div class="rh"><h3>'+esc(d.name)+'</h3><span class="pill '+st.state+'">'+(st.state==='late'?'Vencido':st.state==='soon'?'Em breve':'Em dia')+'</span></div><p class="rs"><b style="color:var(--ink)">'+esc(st.text)+'</b></p><p class="rs">'+esc(fmtDate(d.due))+' · '+(d.repeat==='year'?'renova todo ano':'sem repetição')+(d.note?' · '+esc(d.note):'')+'</p>'+
+    h+='<article class="card rem"><div class="rh"><button class="catbtn" style="width:auto" data-act="docedit" data-id="'+esc(d.id)+'"><h3>'+esc(d.name)+'</h3></button><span class="pill '+st.state+'">'+(st.state==='late'?'Vencido':st.state==='soon'?'Em breve':'Em dia')+'</span></div><p class="rs"><b style="color:var(--ink)">'+esc(st.text)+'</b></p><p class="rs">'+esc(fmtDate(d.due))+' · '+(d.repeat==='year'?'renova todo ano':'sem repetição')+(d.note?' · '+esc(d.note):'')+'</p>'+
       '<div class="rbtn"><button class="btn primary" data-act="docdone" data-id="'+esc(d.id)+'">Renovar</button><button class="btn" data-act="docedit" data-id="'+esc(d.id)+'">Editar</button></div></article>';
   });
-  return h+'<button class="btn block" data-act="docnew">Novo documento</button>';
+  return h+'<button class="btn block" data-act="docnew">Novo documento</button>'+((S.reminders.length||S.docs.length)?'<button class="btn block" data-act="exportics">'+ic('cal',18)+' Exportar prazos para o calendário</button>':'');
 }
 
 /* ---------- AJUSTES ---------- */
@@ -1125,10 +1277,11 @@ function viewSet(){
     '<div class="fgrid"><div class="field"><label for="c-plate">Placa</label><input id="c-plate" data-car="plate" value="'+esc(c.plate)+'" maxlength="8" autocapitalize="characters"></div><div class="field"><label for="c-tank">Tanque (litros)</label><input id="c-tank" data-car="tank" inputmode="decimal" value="'+numStr(c.tank)+'"></div></div>'+
     '<div class="fgrid"><div class="field"><label for="c-budget">Meta de gasto por mês (R$)</label><input id="c-budget" data-car="budget" inputmode="decimal" value="'+numStr(c.budget||'')+'"></div><div class="field"><label for="c-goal">Meta de consumo (km/l)</label><input id="c-goal" data-car="goal" inputmode="decimal" value="'+numStr(c.goal||'')+'"></div></div></div></section>';
   h+='<section class="card"><h2 class="sec-t">Orçamento por categoria</h2><p class="hint" style="margin-bottom:12px">Opcional. Defina um limite mensal onde quiser controlar de perto.</p><div class="fgrid">'+cats.map((n,i)=>'<div class="field"><label for="b'+i+'">'+esc(n)+'</label><input id="b'+i+'" data-bud="'+esc(n)+'" inputmode="decimal" placeholder="Sem limite" value="'+numStr(S.budgets[n]||'')+'"></div>').join('')+'</div></section>';
-  h+='<section class="card"><h2 class="sec-t">Preferências</h2><div class="setg"><label class="sw"><input type="checkbox" data-pref="haptics"'+(DB.prefs.haptics?' checked':'')+'><span><b>Vibração leve</b><small>Ao salvar e confirmar ações</small></span></label><label class="sw"><input type="checkbox" data-pref="badges"'+(DB.prefs.badges?' checked':'')+'><span><b>Mostrar marcas</b><small>Recordes e sequência na meta</small></span></label></div></section>';
-  h+='<section class="card"><h2 class="sec-t">Seus dados</h2><p class="hint" id="cloudlbl">'+esc(cloudLabel())+'</p><p class="hint" style="margin-bottom:12px" id="bkplbl">'+esc(bkpLabel())+'</p><div class="btns">';
-  if(dl||STANDALONE)h+='<button class="btn" data-act="exportcsv">Exportar planilha (CSV)</button><button class="btn" data-act="exportjson">Baixar backup</button>';
-  h+='<button class="btn" data-act="import">Restaurar backup</button></div><p class="hint" style="margin-top:10px">Restaurar um backup substitui os dados atuais. Backups da versão anterior funcionam.</p></section>';
+  h+='<section class="card"><h2 class="sec-t">Preferências</h2><div class="field" style="margin-bottom:12px"><span class="lb">Tema</span>'+chipsRow([['auto','Automático'],['light','Claro'],['dark','Escuro']],DB.prefs.theme,'theme',false)+'</div><div class="setg"><label class="sw"><input type="checkbox" data-pref="haptics"'+(DB.prefs.haptics?' checked':'')+'><span><b>Vibração leve</b><small>Ao salvar e confirmar ações</small></span></label><label class="sw"><input type="checkbox" id="pref-notif"'+(DB.prefs.notif?' checked':'')+'><span><b>Avisos de prazos</b><small>Ao abrir o app, se algo vencer em até 7 dias. Para aviso com app fechado, exporte para o calendário.</small></span></label><label class="sw"><input type="checkbox" data-pref="badges"'+(DB.prefs.badges?' checked':'')+'><span><b>Mostrar marcas</b><small>Recordes e sequência na meta</small></span></label></div></section>';
+  let pre=null;try{pre=localStorage.getItem(KEY2+'.preimport');}catch(e){}
+  h+='<section class="card"><h2 class="sec-t">Seus dados</h2><p class="hint" id="cloudlbl">'+esc(cloudLabel())+'</p><p class="hint" style="margin-bottom:12px" id="bkplbl">'+esc(bkpLabel())+(DB.lastBackup?' ('+(dayNum(todayISO())-dayNum(DB.lastBackup))+' dias atrás)':'')+'</p><div class="btns">';
+  if(dl||STANDALONE)h+='<button class="btn" data-act="exportcsv">Exportar planilha (CSV)</button><button class="btn primary" data-act="exportjson">Compartilhar backup</button><button class="btn" data-act="exportics">Prazos no calendário</button>';
+  h+='<button class="btn" data-act="import">Restaurar backup</button>'+(pre?'<button class="btn" data-act="restorepre">Voltar ao antes da importação</button>':'')+'</div><p class="hint" style="margin-top:10px">Restaurar um backup substitui os dados atuais, mas guardo uma cópia do estado anterior para você voltar se precisar. Backups da versão anterior funcionam.</p></section>';
   h+='<section class="card"><h2 class="sec-t">Limpeza</h2><div class="btns">';
   if(S.demo)h+='<button class="btn" data-act="cleardemo">Limpar dados de exemplo</button>';
   if(ui.confirm==='all')h+='<button class="btn dangerfill" data-act="clearallyes">Confirmar: apagar tudo</button><button class="btn" data-act="clearallno">Cancelar</button>';
@@ -1176,13 +1329,22 @@ function openSheet(kind,id,opts){
   const pre=sh.opts.prefill;
   if(pre&&!it){sh.type=pre.type;sh.touched=['liters','price'];}
   sh.it=it;
+  if(!sheetHistory){sheetReturnFocus=document.activeElement;try{history.pushState({mcSheet:1},'');sheetHistory=true;}catch(e){}}
   $('#sbody').innerHTML=sheetHTML();
   $('#scrim').hidden=false;document.documentElement.classList.add('lock');
-  $('#sheet').scrollTop=0;$('#sheet').style.removeProperty('--dy');$('#sheet').focus({preventScroll:true});
+  $('#sheet').scrollTop=0;$('#sheet').style.removeProperty('--dy');
+  const first=$('#sheet input:not([type=hidden]),#sheet button');(first||$('#sheet')).focus({preventScroll:true});
   if(kind==='fuel')fuelPreview();
   if(kind==='report')drawReport($('#rep-cv'),ui.month);
 }
-function closeSheet(){sh=null;$('#scrim').hidden=true;$('#sbody').innerHTML='';document.documentElement.classList.remove('lock');}
+function closeSheet(fromPop){
+  const had=!!sh;sh=null;$('#scrim').hidden=true;$('#sbody').innerHTML='';document.documentElement.classList.remove('lock');
+  if(fromPop)sheetHistory=false;
+  else if(had&&sheetHistory){sheetHistory=false;try{history.back();}catch(e){}}
+  if(had&&sheetReturnFocus&&document.contains(sheetReturnFocus))try{sheetReturnFocus.focus({preventScroll:true});}catch(e){}
+  sheetReturnFocus=null;
+}
+window.addEventListener('popstate',()=>{if(sh)closeSheet(true);});
 function sheetHTML(){
   const it=sh.it,today=todayISO(),odo=currentOdo(S),o=sh.opts;let h='',v;
   if(sh.kind==='fuel'){
@@ -1195,38 +1357,38 @@ function sheetHTML(){
       '<div class="field"><span class="lb">Combustível</span>'+chipsRow(TYPES.map(t=>[t,t]),sh.type,'chipfuel',false)+'</div>'+
       '<label class="sw"><input type="checkbox" id="f-full"'+(sh.full?' checked':'')+'><span><b>Tanque cheio</b><small>Marque quando encher até o fim. É o que permite calcular o km/l.</small></span></label>'+
       field('f-station','Posto (opcional)','<input id="f-station" list="stations" value="'+esc(v.station||'')+'" maxlength="40" autocomplete="off"><datalist id="stations">'+stations.map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist>')+
-      '<div class="prev" id="f-prev" aria-live="polite"></div><p class="err" id="f-err" role="alert"></p><button class="btn primary block" type="submit">Salvar abastecimento</button>'+delBlock()+'</form>';
+      '<div class="prev" id="f-prev" aria-live="polite"></div><p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Salvar abastecimento</button></div>'+delBlock()+'</form>';
   }else if(sh.kind==='exp'){
     v=it||{date:o.date||today,value:'',odo:'',note:''};
     h=head(it?'Editar gasto':'Novo lançamento')+(it?'':segHTML('exp'))+'<form id="f" novalidate><div class="field"><span class="lb">Categoria</span>'+chipsRow(CATS.map(c=>[c,c]),sh.cat,'chipcat',false)+'</div>'+
       '<div class="fgrid">'+field('e-date','Data','<input id="e-date" type="date" value="'+v.date+'" max="'+today+'">')+field('e-value','Valor R$','<input id="e-value" inputmode="decimal" value="'+numStr(it?v.value:'')+'" placeholder="0,00">')+'</div>'+
       field('e-note','Observação (opcional)','<input id="e-note" value="'+esc(v.note||'')+'" maxlength="60">')+field('e-odo','Km do painel (opcional)','<input id="e-odo" inputmode="numeric" value="'+(v.odo||'')+'">')+
-      '<p class="err" id="f-err" role="alert"></p><button class="btn primary block" type="submit">Salvar gasto</button>'+delBlock()+'</form>';
+      '<p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Salvar gasto</button></div>'+delBlock()+'</form>';
   }else if(sh.kind==='rem'){
     v=it||{name:'',everyKm:'',everyMonths:'',lastKm:odo||'',lastDate:today};
-    h=head(it?'Editar lembrete':'Novo lembrete')+'<form id="f" novalidate>'+field('r-name','O que fazer','<input id="r-name" value="'+esc(v.name)+'" maxlength="40" placeholder="Ex.: Correia dentada">')+
+    h=head(it?'Editar lembrete':'Novo lembrete')+'<form id="f" novalidate>'+(it?'':'<div class="field"><span class="lb">Atalhos</span><div class="chips">'+REM_TEMPLATES.map((t,i)=>'<button type="button" class="chip" data-act="remtpl" data-i="'+i+'">'+esc(t[0])+'</button>').join('')+'</div></div>')+field('r-name','O que fazer','<input id="r-name" value="'+esc(v.name)+'" maxlength="40" placeholder="Ex.: Correia dentada">')+
       '<div class="fgrid">'+field('r-km','A cada (km)','<input id="r-km" inputmode="numeric" value="'+(v.everyKm||'')+'" placeholder="10000">')+field('r-months','A cada (meses)','<input id="r-months" inputmode="numeric" value="'+(v.everyMonths||'')+'" placeholder="12">')+'</div>'+
       '<div class="fgrid">'+field('r-lastkm','Feito no km','<input id="r-lastkm" inputmode="numeric" value="'+(v.lastKm==null?'':v.lastKm)+'">')+field('r-lastdate','Feito em','<input id="r-lastdate" type="date" value="'+(v.lastDate||today)+'" max="'+today+'">')+'</div>'+
-      '<p class="err" id="f-err" role="alert"></p><button class="btn primary block" type="submit">Salvar lembrete</button>'+delBlock()+'</form>';
+      '<p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Salvar lembrete</button></div>'+delBlock()+'</form>';
   }else if(sh.kind==='done'){
     h=head('Feito agora')+'<p class="muted" style="margin:-6px 0 14px">'+esc(it.name)+'</p><form id="f" novalidate><div class="fgrid">'+field('d-date','Data','<input id="d-date" type="date" value="'+today+'" max="'+today+'">')+field('d-km','Km do painel','<input id="d-km" inputmode="numeric" value="'+(odo||'')+'">')+'</div>'+
-      field('d-cost','Quanto custou (opcional)','<input id="d-cost" inputmode="decimal" placeholder="0,00">','<small>Se informar, entra nos gastos como Manutenção.</small>')+'<p class="err" id="f-err" role="alert"></p><button class="btn primary block" type="submit">Registrar</button></form>';
+      field('d-cost','Quanto custou (opcional)','<input id="d-cost" inputmode="decimal" placeholder="0,00">','<small>Se informar, entra nos gastos como Manutenção.</small>')+'<p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Registrar</button></div></form>';
   }else if(sh.kind==='odo'){
-    h=head('Km atual do painel')+'<form id="f" novalidate>'+field('o-km','Quilometragem','<input id="o-km" inputmode="numeric" value="'+(odo||'')+'">','<small>Use para atualizar sem lançar abastecimento. Deixa a autonomia mais precisa.</small>')+'<p class="err" id="f-err" role="alert"></p><button class="btn primary block" type="submit">Salvar</button></form>';
+    h=head('Km atual do painel')+'<form id="f" novalidate>'+field('o-km','Quilometragem','<input id="o-km" inputmode="numeric" value="'+(odo||'')+'">','<small>Use para atualizar sem lançar abastecimento. Deixa a autonomia mais precisa.</small>')+'<p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Salvar</button></div></form>';
   }else if(sh.kind==='doc'){
     v=it||{name:'',due:addDays(today,30),note:''};
     h=head(it?'Editar documento':'Novo documento')+'<form id="f" novalidate><div class="field"><span class="lb">Atalhos</span>'+chipsRow(['IPVA','Licenciamento','Seguro','CNH'].map(n=>[n,n]),'','docname',false)+'</div>'+
       field('doc-name','Nome','<input id="doc-name" value="'+esc(v.name)+'" maxlength="40" placeholder="Ex.: Seguro do carro">')+field('doc-due','Vence em','<input id="doc-due" type="date" value="'+v.due+'">')+
       '<label class="sw"><input type="checkbox" id="doc-rep"'+(sh.repeat?' checked':'')+'><span><b>Renova todo ano</b><small>Ao renovar, o próximo vencimento já fica marcado.</small></span></label>'+
-      field('doc-note','Observação (opcional)','<input id="doc-note" value="'+esc(v.note||'')+'" maxlength="60">')+'<p class="err" id="f-err" role="alert"></p><button class="btn primary block" type="submit">Salvar documento</button>'+delBlock()+'</form>';
+      field('doc-note','Observação (opcional)','<input id="doc-note" value="'+esc(v.note||'')+'" maxlength="60">')+'<p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Salvar documento</button></div>'+delBlock()+'</form>';
   }else if(sh.kind==='docdone'){
     h=head('Renovar documento')+'<p class="muted" style="margin:-6px 0 14px">'+esc(it.name)+' · vencia em '+esc(fmtDate(it.due))+'</p><form id="f" novalidate>'+
       field('dd-due','Novo vencimento','<input id="dd-due" type="date" value="'+addMonths(it.due,it.repeat==='year'?12:60)+'">')+
-      field('dd-cost','Quanto custou (opcional)','<input id="dd-cost" inputmode="decimal" placeholder="0,00">','<small>Se informar, entra nos gastos como '+esc(docCat(it.name))+'.</small>')+'<p class="err" id="f-err" role="alert"></p><button class="btn primary block" type="submit">Renovar</button></form>';
+      field('dd-cost','Quanto custou (opcional)','<input id="dd-cost" inputmode="decimal" placeholder="0,00">','<small>Se informar, entra nos gastos como '+esc(docCat(it.name))+'.</small>')+'<p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Renovar</button></div></form>';
   }else if(sh.kind==='cars'){
     h=head('Seus veículos')+'<div class="list-sel">'+DB.cars.map(c=>'<button class="carrow" data-act="pickcar" data-id="'+esc(c.id)+'" aria-pressed="'+(c.id===DB.active)+'"><span class="cn"><b>'+esc(c.car.name||'Veículo')+'</b><span>'+(c.car.plate?esc(c.car.plate)+' · ':'')+(currentOdo(c)?kmf(currentOdo(c)):'sem km ainda')+'</span></span>'+(c.id===DB.active?'<span class="pill ok">Ativo</span>':'')+'</button>').join('')+'</div><button class="btn block" style="margin-top:14px" data-act="newcar">Adicionar veículo</button>';
   }else if(sh.kind==='newcar'){
-    h=head('Novo veículo')+'<form id="f" novalidate>'+field('nc-name','Nome','<input id="nc-name" maxlength="40" placeholder="Ex.: Moto, Onix, Strada">')+'<div class="fgrid">'+field('nc-plate','Placa (opcional)','<input id="nc-plate" maxlength="8" autocapitalize="characters">')+field('nc-tank','Tanque (litros)','<input id="nc-tank" inputmode="decimal" value="45">')+'</div><p class="err" id="f-err" role="alert"></p><button class="btn primary block" type="submit">Criar veículo</button></form>';
+    h=head('Novo veículo')+'<form id="f" novalidate>'+field('nc-name','Nome','<input id="nc-name" maxlength="40" placeholder="Ex.: Moto, Onix, Strada">')+'<div class="fgrid">'+field('nc-plate','Placa (opcional)','<input id="nc-plate" maxlength="8" autocapitalize="characters">')+field('nc-tank','Tanque (litros)','<input id="nc-tank" inputmode="decimal" value="45">')+'</div><p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Criar veículo</button></div></form>';
   }else if(sh.kind==='report'){
     h=head('Relatório de '+monthName(ui.month))+'<canvas id="rep-cv" class="cv" width="1080" height="1350" aria-label="Prévia do relatório"></canvas><div class="btns" style="margin-top:14px"><button class="btn primary" style="flex:1" data-act="shareimg">Compartilhar imagem</button></div>';
   }
@@ -1373,17 +1535,24 @@ function shareCanvas(){
 }
 
 /* ---------- arquivos ---------- */
-function saveFile(name,data,backup){
+async function saveFile(name,data,backup){
   const done=()=>{if(backup){DB.lastBackup=todayISO();save();const el=$('#bkplbl');if(el)el.textContent=bkpLabel();}toast('Arquivo pronto');};
+  if(STANDALONE&&navigator.share&&navigator.canShare){
+    try{const type=/\.ics$/.test(name)?'text/calendar':/\.csv$/.test(name)?'text/csv':'application/json';
+      const f=new File([data],name,{type:type});
+      if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});done();return;}
+    }catch(e){if(e&&e.name==='AbortError')return;}
+  }
   if(dl){dl.save({filename:name,data:data}).then(done).catch(e=>{if(e&&e.code==='declined')return;toast('Não foi possível salvar o arquivo');});return;}
   if(!STANDALONE){toast('Exportação indisponível aqui');return;}
   try{
-    const b=new Blob([data],{type:/\.csv$/.test(name)?'text/csv;charset=utf-8':'application/json'}),a=document.createElement('a');
+    const b=new Blob([data],{type:/\.ics$/.test(name)?'text/calendar;charset=utf-8':/\.csv$/.test(name)?'text/csv;charset=utf-8':'application/json'}),a=document.createElement('a');
     a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);done();
   }catch(e){toast('Não foi possível salvar o arquivo');}
 }
 
 /* ---------- excluir com desfazer ---------- */
+function snapshotUndo(){undo={db:JSON.stringify(DB)};}
 function delEntry(k,id){
   const arr=k==='f'?'fuelings':'expenses',item=S[arr].find(x=>x.id===id);if(!item)return;
   S[arr]=S[arr].filter(x=>x.id!==id);undo={arr:arr,item:item};save();buzz(15);render(false);toast('Lançamento excluído',true);
@@ -1392,6 +1561,19 @@ function delEntry(k,id){
 /* ---------- acoes ---------- */
 const A={
   tab:t=>{ui.tab=t.dataset.tab;ui.confirm=null;ui.day=null;hideFmenu();render(true);window.scrollTo(0,0);},
+  go:t=>{if(t.dataset.tab)ui.tab=t.dataset.tab;if(t.dataset.an)ui.an=t.dataset.an;if(t.dataset.hist)ui.hist=t.dataset.hist;
+    if(t.dataset.cat!==undefined)ui.cat=t.dataset.cat;if(t.dataset.month)ui.month=t.dataset.month;
+    ui.confirm=null;hideFmenu();render(true);window.scrollTo(0,0);},
+  gocat:t=>{ui.tab='hist';ui.cat=t.dataset.cat==='Combustível'?'':t.dataset.cat;ui.hist=t.dataset.cat==='Combustível'?'fuel':'exp';ui.q='';render(true);window.scrollTo(0,0);},
+  gomonth:t=>{ui.tab='an';ui.an='mes';ui.month=t.dataset.m;ui.day=null;render(true);window.scrollTo(0,0);},
+  clearsearch:()=>{ui.q='';ui.cat='';render(false);const i=$('#hist-q');if(i)i.focus();},
+  theme:t=>{DB.prefs.theme=t.dataset.v;save();applyTheme();render(false);},
+  remtpl:t=>{const tpl=REM_TEMPLATES[+t.dataset.i];if(!tpl)return;$('#r-name').value=tpl[0];$('#r-km').value=tpl[1]||'';$('#r-months').value=tpl[2]||'';$$('[data-act="remtpl"]').forEach(b=>b.setAttribute('aria-pressed',b===t));},
+  reporttext:async()=>{const txt=reportText(S,ui.month,todayISO());
+    try{if(navigator.share){await navigator.share({title:'Meu Carro',text:txt});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+    try{await navigator.clipboard.writeText(txt);toast('Resumo copiado');}catch(e){toast('Não foi possível compartilhar');}},
+  exportics:()=>saveFile('meu-carro-prazos.ics',deadlinesICS(S,todayISO())),
+  restorepre:()=>{try{const r=localStorage.getItem(KEY2+'.preimport');if(!r)return;snapshotUndo();DB=normalizeDB(JSON.parse(r));S=cur();save();applyTheme();render(true);toast('Dados anteriores restaurados',true);}catch(e){toast('Não foi possível restaurar');}},
   add:()=>openSheet('fuel'),
   addfuel:()=>{hideFmenu();openSheet('fuel');},
   addexp:()=>{hideFmenu();openSheet('exp');},
@@ -1409,7 +1591,7 @@ const A={
   an:t=>{ui.an=t.dataset.v;ui.day=null;render(true);},
   per:t=>{ui.per=t.dataset.v;render(true);},
   cmpmode:t=>{ui.cmp=t.dataset.v;render(true);},
-  filter:t=>{ui.hist=t.dataset.v;render(true);},
+  filter:t=>{ui.hist=t.dataset.v;if(ui.hist!=='exp')ui.cat='';render(true);},
   day:t=>{ui.day=ui.day===t.dataset.d?null:t.dataset.d;render(false);},
   dayadd:t=>openSheet('fuel',null,{date:t.dataset.d}),
   scoreopen:()=>{ui.scoreOpen=!ui.scoreOpen;render(false);},
@@ -1428,24 +1610,24 @@ const A={
   delask:()=>{$('#delzone').innerHTML='<button type="button" class="btn dangerfill" data-act="delyes">Confirmar exclusão</button><button type="button" class="btn" data-act="delno">Cancelar</button>';},
   delno:()=>{$('#delzone').innerHTML='<button type="button" class="btn danger" data-act="delask">Excluir</button>';},
   delyes:()=>{
-    const id=sh.id,k=sh.kind;
+    snapshotUndo();const id=sh.id,k=sh.kind;
     if(k==='fuel'){S.fuelings=S.fuelings.filter(x=>x.id!==id);}
     else if(k==='exp'){S.expenses=S.expenses.filter(x=>x.id!==id);}
     else if(k==='rem'){S.reminders=S.reminders.filter(x=>x.id!==id);}
     else if(k==='doc'){S.docs=S.docs.filter(x=>x.id!==id);}
-    save();closeSheet();buzz(15);render(false);toast('Excluído');
+    save();closeSheet();buzz(15);render(false);toast('Excluído',true);
   },
-  undo:()=>{if(!undo)return;S[undo.arr].push(undo.item);undo=null;save();$('#toast').hidden=true;render(false);},
+  undo:()=>{if(!undo)return;if(undo.db){DB=normalizeDB(JSON.parse(undo.db));S=cur();}else S[undo.arr].push(undo.item);undo=null;save();applyTheme();$('#toast').hidden=true;render(false);},
   cleardemo:()=>{
-    S.fuelings=S.fuelings.filter(x=>!x.demo);S.expenses=S.expenses.filter(x=>!x.demo);S.reminders=S.reminders.filter(x=>!x.demo);S.docs=S.docs.filter(x=>!x.demo);
+    snapshotUndo();S.fuelings=S.fuelings.filter(x=>!x.demo);S.expenses=S.expenses.filter(x=>!x.demo);S.reminders=S.reminders.filter(x=>!x.demo);S.docs=S.docs.filter(x=>!x.demo);
     if(S.budgetsDemo){S.budgets={};S.budgetsDemo=false;}
-    save();render(false);toast('Exemplos removidos');
+    save();render(false);toast('Exemplos removidos',true);
   },
   clearall:()=>{ui.confirm='all';render(false);},
   clearallno:()=>{ui.confirm=null;render(false);},
-  clearallyes:()=>{S.fuelings=[];S.expenses=[];S.reminders=[];S.docs=[];S.budgets={};S.budgetsDemo=false;S.car.odoNow=null;ui.confirm=null;save();render(false);toast('Tudo limpo');},
+  clearallyes:()=>{snapshotUndo();S.fuelings=[];S.expenses=[];S.reminders=[];S.docs=[];S.budgets={};S.budgetsDemo=false;S.car.odoNow=null;ui.confirm=null;save();render(false);toast('Tudo limpo',true);},
   delcar:()=>{ui.confirm='car';render(false);},
-  delcaryes:()=>{DB.cars=DB.cars.filter(c=>c.id!==DB.active);DB.active=DB.cars[0].id;S=cur();ui.confirm=null;ui.month=monthKey(todayISO());save();render(true);toast('Veículo excluído');},
+  delcaryes:()=>{snapshotUndo();DB.cars=DB.cars.filter(c=>c.id!==DB.active);DB.active=DB.cars[0].id;S=cur();ui.confirm=null;ui.month=monthKey(todayISO());save();render(true);toast('Veículo excluído',true);},
   cars:()=>openSheet('cars'),
   pickcar:t=>{DB.active=t.dataset.id;S=cur();ui.month=monthKey(todayISO());ui.day=null;save();closeSheet();buzz(10);render(true);},
   newcar:()=>openSheet('newcar'),
@@ -1471,6 +1653,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(sh)closeSheet();
 document.addEventListener('submit',e=>{e.preventDefault();if(sh)submitSheet();});
 document.addEventListener('input',e=>{
   const id=e.target.id;
+  if(id==='hist-q'){ui.q=e.target.value;const pos=e.target.selectionStart;render(false);const i=$('#hist-q');if(i){i.focus();try{i.setSelectionRange(pos,pos);}catch(_){}}return;}
   if(id==='eth-g'||id==='eth-e'){updEth();return;}
   if(id==='trip-rg'){$('#trip-km').value=e.target.value;updTrip();return;}
   if(id==='trip-km'){const v=parseKm(e.target.value);if(v>0)$('#trip-rg').value=clamp(v,20,2000);updTrip();return;}
@@ -1487,6 +1670,13 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.id==='trip-rt'){updTrip();return;}
+  if(el.id==='pref-notif'){
+    if(el.checked&&'Notification' in window&&Notification.permission==='default'){
+      Notification.requestPermission().then(p=>{DB.prefs.notif=p==='granted';el.checked=DB.prefs.notif;save();toast(DB.prefs.notif?'Avisos ativados':'Permissão não concedida');checkLocalNotifs(true);});
+    }else{DB.prefs.notif=el.checked&&'Notification' in window&&Notification.permission==='granted';el.checked=DB.prefs.notif;save();
+      if(el.checked&&!DB.prefs.notif)toast('Notificações não disponíveis neste aparelho');}
+    return;
+  }
   if(el.id==='f-full'&&sh){sh.full=el.checked;fuelPreview();return;}
   if(el.id==='f-date'||el.id==='f-odo'){fuelPreview();return;}
   if(el.dataset&&el.dataset.pref){DB.prefs[el.dataset.pref]=el.checked;save();return;}
@@ -1507,7 +1697,10 @@ document.addEventListener('change',e=>{
       try{
         const j=JSON.parse(rd.result);
         if(!j||!(Array.isArray(j.cars)||(Array.isArray(j.fuelings)&&Array.isArray(j.expenses))))throw new Error('formato');
-        DB=normalizeDB(j);S=cur();save();render(true);toast('Backup restaurado');
+        const nd=normalizeDB(j);
+        if(!nd.cars.some(c=>c.fuelings.length||c.expenses.length||c.reminders.length||c.docs.length)&&DB.cars.some(c=>c.fuelings.length||c.expenses.length))throw new Error('vazio');
+        try{localStorage.setItem(KEY2+'.preimport',JSON.stringify(DB));}catch(_){}
+        DB=nd;S=cur();save();applyTheme();render(true);toast('Backup restaurado');
       }catch(err){toast('Arquivo de backup inválido');}
       el.value='';
     };
@@ -1584,8 +1777,23 @@ function dockHTML(){
   return '<div class="tabs">'+tab('hoje','Hoje','gauge')+tab('hist','Histórico','list')+'<div><button class="fab" data-act="add" aria-label="Novo lançamento">'+ic('plus',28)+'</button></div>'+tab('an','Análises','chart')+tab('carro','Carro','car')+'</div>';
 }
 $('#dock').innerHTML=dockHTML();
-$('#fmenu').innerHTML='<button data-act="addfuel">'+ic('pump',22)+'Abastecimento</button><button data-act="addexp">'+ic('coin',22)+'Outro gasto</button><button data-act="repeatlast">'+ic('repeat',22)+'Repetir último abastecimento</button>';
-render(true);
+$('#fmenu').innerHTML='<button data-act="addfuel">'+ic('pump',22)+'Abastecimento</button><button data-act="addexp">'+ic('coin',22)+'Outro gasto</button><button data-act="remnew">'+ic('wrench',22)+'Manutenção</button><button data-act="docnew">'+ic('doc',22)+'Documento</button><button data-act="repeatlast">'+ic('repeat',22)+'Repetir último abastecimento</button>';
+function checkLocalNotifs(force){
+  if(!DB.prefs.notif||!('Notification' in window)||Notification.permission!=='granted')return;
+  const today=todayISO();if(!force&&DB.prefs.notifDay===today)return;
+  const soon=nextDeadlines(S,today).filter(x=>x.state!=='ok');
+  if(!soon.length)return;
+  DB.prefs.notifDay=today;save();
+  try{new Notification('Meu Carro: prazo chegando',{body:soon.slice(0,3).map(x=>x.name+' — '+x.text).join('\n'),icon:'icon-192.png'});}catch(e){}
+}
+applyTheme();
+try{const q=new URLSearchParams(location.search),tab=q.get('tab'),add=q.get('add');
+  if(['hoje','hist','an','carro','set'].includes(tab))ui.tab=tab;
+  if(q.get('an'))ui.an=q.get('an');
+  render(true);
+  if(add==='fuel')openSheet('fuel');else if(add==='exp')openSheet('exp');else if(add==='rem')openSheet('rem');else if(add==='doc')openSheet('doc');
+}catch(e){render(true);}
+setTimeout(()=>checkLocalNotifs(false),1200);
 initCloud();
 if(STANDALONE&&/^https?:$/.test(location.protocol)&&'serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
 
