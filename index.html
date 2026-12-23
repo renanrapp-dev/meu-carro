@@ -381,6 +381,19 @@ button.card{text-align:left;font:inherit;color:inherit;width:100%}
 .tebtn{display:flex;gap:14px;width:100%;text-align:left;background:none;border:0;padding:10px 0;cursor:pointer;color:inherit;font:inherit;align-items:flex-start}
 .sheet .stickyfoot{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom,0px));background:var(--surface);padding:12px 0 calc(4px + env(safe-area-inset-bottom,0px));margin-top:2px}
 @media (max-width:380px){.qact{font-size:11px}.bignum{font-size:48px}}
+
+/* IPVA 2027 */
+.ipva .rh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ipva .rh h3{font:800 17px var(--font-b);letter-spacing:-.01em}
+.ipva-win{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.ipva-win span{color:var(--muted);font-weight:700}.ipva-win b{text-align:right}
+.ipva-due{font-size:15px;margin-top:6px}.ipva-due span{color:var(--muted);font-size:13px}
+.ipva-vals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.ipva-vals div{background:var(--surface2);border-radius:14px;padding:10px}
+.ipva-vals span{display:block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.ipva-vals b{display:block;margin-top:3px;font-size:15px}
+.ipva-vals b.good{color:var(--good)}
+@media (max-width:380px){.ipva-vals{grid-template-columns:1fr}.ipva-win{flex-direction:column;gap:2px}.ipva-win b{text-align:left}}
 </style>
 </head>
 <body>
@@ -549,6 +562,32 @@ function docStatus(d,today){
 }
 function docCat(name){var n=String(name).toLowerCase();if(n.indexOf('ipva')>=0||n.indexOf('licenc')>=0)return 'IPVA e licenciamento';if(n.indexOf('seguro')>=0)return 'Seguro';return 'Outros';}
 
+/* IPVA 2027: cota unica com 3% de desconto, tabelas oficiais conferidas
+   SP: Decreto 70.960/2026. MG: Resolucao SEF 6.097/2026 (cota unica ate a 1a parcela). */
+var IPVA2027={
+  SP:{uf:'SP',name:'São Paulo',window:'11 a 22 de janeiro de 2027',start:'2027-01-11',end:'2027-01-22',source:'Decreto 70.960/2026',
+      dates:{'1':'2027-01-11','2':'2027-01-12','3':'2027-01-13','4':'2027-01-14','5':'2027-01-15','6':'2027-01-18','7':'2027-01-19','8':'2027-01-20','9':'2027-01-21','0':'2027-01-22'}},
+  MG:{uf:'MG',name:'Minas Gerais',window:'15 a 19 de fevereiro de 2027',start:'2027-02-15',end:'2027-02-19',source:'Resolução SEF 6.097/2026',
+      dates:{'1':'2027-02-15','2':'2027-02-15','3':'2027-02-16','4':'2027-02-16','5':'2027-02-17','6':'2027-02-17','7':'2027-02-18','8':'2027-02-18','9':'2027-02-19','0':'2027-02-19'}}
+};
+function ipvaWindows(){return [IPVA2027.SP,IPVA2027.MG].map(function(t){return {uf:t.uf,name:t.name,window:t.window,start:t.start,end:t.end,source:t.source};});}
+function plateEndOf(plate){var m=String(plate==null?'':plate).match(/(\d)(?!.*\d)/);return m?+m[1]:null;}
+function cleanIpva(v){
+  v=(v&&typeof v==='object')?v:{};
+  var uf=(v.uf==='SP'||v.uf==='MG')?v.uf:'';
+  var end=(v.plateEnd===null||v.plateEnd===undefined||v.plateEnd==='')?null:Math.round(Number(v.plateEnd));
+  if(!(end>=0&&end<=9))end=null;
+  var value=cleanNum(v.value,1e9);
+  return {uf:uf,plateEnd:end,value:Math.round(value*100)/100};
+}
+function ipvaInfo(ipva){
+  var c=cleanIpva(ipva),t=c.uf?IPVA2027[c.uf]:null;
+  if(!t||c.plateEnd===null)return {registered:false,uf:c.uf,plateEnd:c.plateEnd,value:c.value,windows:ipvaWindows()};
+  var due=t.dates[String(c.plateEnd)],single=null,saving=null;
+  if(c.value>0){single=Math.round(c.value*100*0.97)/100;saving=Math.round((c.value-single)*100)/100;}
+  return {registered:true,uf:t.uf,name:t.name,plateEnd:c.plateEnd,due:due,window:t.window,source:t.source,value:c.value,single:single,saving:saving};
+}
+
 /* autonomia e hora de abastecer */
 function estimateFuel(S,today){
   var tank=+S.car.tank||0;if(!(tank>0))return null;
@@ -634,6 +673,9 @@ function buildAlerts(S,today){
   var A=[],odo=currentOdo(S),nowKey=monthKey(today),i;
   S.reminders.forEach(function(r){var st=reminderStatus(r,odo,today);if(st.state==='ok')return;A.push({id:'r'+r.id,pr:st.state==='late'?1:3,tone:st.state==='late'?'bad':'warn',icon:'wrench',title:r.name,text:remainText(st),act:{label:'Feito',act:'remdone',id:r.id}});});
   S.docs.forEach(function(d){var st=docStatus(d,today);if(st.state==='ok')return;A.push({id:'d'+d.id,pr:st.state==='late'?1:3,tone:st.state==='late'?'bad':'warn',icon:'doc',title:d.name,text:st.text+' ('+fmtDate(d.due)+')',act:{label:'Renovar',act:'docdone',id:d.id}});});
+  var ipv=ipvaInfo(S.ipva);
+  if(ipv.registered){var ist=docStatus({due:ipv.due},today);
+    if(ist.state!=='ok')A.push({id:'ipva',pr:ist.state==='late'?1:3,tone:ist.state==='late'?'bad':'warn',icon:'doc',title:'IPVA 2027',text:'Cota única com 3% de desconto: '+ist.text.toLowerCase()+' ('+fmtDate(ipv.due)+')',act:{label:'Ver',act:'ipvaedit'}});}
   var list=cycleList(S);
   if(list.length>=4){
     var last=list[list.length-1];
@@ -671,7 +713,7 @@ function buildAlerts(S,today){
 }
 
 /* dados: veiculo, banco, migracao */
-function blankCar(name){return {id:uid(),car:{name:name||'Meu carro',plate:'',tank:50,budget:0,goal:0,odoNow:null},fuelings:[],expenses:[],reminders:[],docs:[],budgets:{},budgetsDemo:false,lastType:'Gasolina',demo:false};}
+function blankCar(name){return {id:uid(),car:{name:name||'Meu carro',plate:'',tank:50,budget:0,goal:0,odoNow:null},fuelings:[],expenses:[],reminders:[],docs:[],budgets:{},budgetsDemo:false,lastType:'Gasolina',demo:false,ipva:{uf:'',plateEnd:null,value:0}};}
 function isISODate(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&isoOf(dateOf(v))===v;}
 function cleanNum(v,max){var n=Number(v);return isFinite(n)&&n>=0?Math.min(n,max||1e12):0;}
 function cleanStr(v,max){return String(v==null?'':v).slice(0,max||80);}
@@ -699,6 +741,7 @@ function normalizeCar(s){
     return Object.assign({},d,{id:cleanStr(d.id,40)||uid(),name:cleanStr(d.name,40),due:d.due,repeat:d.repeat==='year'?'year':'none',note:cleanStr(d.note,80)});
   });
   b.budgets={};if(s.budgets&&typeof s.budgets==='object')Object.keys(s.budgets).forEach(function(k){var v=cleanNum(s.budgets[k],1e9);if(v>0)b.budgets[cleanStr(k,40)]=v;});
+  b.ipva=cleanIpva(s.ipva);
   b.budgetsDemo=!!s.budgetsDemo;b.lastType=TYPES.indexOf(s.lastType)>=0?s.lastType:'Gasolina';
   b.demo=b.fuelings.concat(b.expenses,b.reminders,b.docs).some(function(x){return x.demo;});
   return b;
@@ -786,6 +829,9 @@ function nextDeadlines(S,today,limit){
     out.push({kind:'rem',id:r.id,name:r.name,due:due,state:st.state,text:remainText(st),sort:due?dayNum(due):1e12});});
   S.docs.forEach(function(d){var st=docStatus(d,today);
     out.push({kind:'doc',id:d.id,name:d.name,due:d.due,state:st.state,text:st.text,sort:dayNum(d.due)});});
+  var ipv2=ipvaInfo(S.ipva);
+  if(ipv2.registered){var ist2=docStatus({due:ipv2.due},today);
+    out.push({kind:'ipva',id:'ipva2027',name:'IPVA 2027',due:ipv2.due,state:ist2.state,text:'Cota única · '+ist2.text,sort:dayNum(ipv2.due)});}
   out.sort(function(a,b){return a.sort-b.sort;});
   return limit?out.slice(0,limit):out;
 }
@@ -796,7 +842,7 @@ function deadlinesICS(S,today){
     var d=x.due.replace(/-/g,'');
     lines.push('BEGIN:VEVENT','UID:meucarro-'+x.kind+'-'+x.id+'@local','DTSTAMP:'+today.replace(/-/g,'')+'T120000Z',
       'DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+addDays(x.due,1).replace(/-/g,''),
-      'SUMMARY:'+icsEscape((x.kind==='doc'?'Documento: ':'Manutenção: ')+x.name+' ('+(S.car.name||'Meu carro')+')'),
+      'SUMMARY:'+icsEscape((x.kind==='doc'?'Documento: ':x.kind==='ipva'?'':'Manutenção: ')+x.name+' ('+(S.car.name||'Meu carro')+')'),
       'DESCRIPTION:'+icsEscape(x.text||''),'BEGIN:VALARM','TRIGGER:-P7D','ACTION:DISPLAY','DESCRIPTION:'+icsEscape(x.name+' em 7 dias'),'END:VALARM',
       'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:'+icsEscape(x.name+' amanhã'),'END:VALARM','END:VEVENT');
   });
@@ -829,7 +875,7 @@ function reportText(S,key,today){
   if(nx.length){lines.push('Próximos prazos:');nx.forEach(function(x){lines.push('• '+x.name+' — '+x.text);});}
   return lines.join('\n');
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={TYPES:TYPES,CATS:CATS,REM_TEMPLATES:REM_TEMPLATES,parseNum:parseNum,parseKm:parseKm,calc3:calc3,computeCycles:computeCycles,cycleList:cycleList,aggCycles:aggCycles,fuelCompare:fuelCompare,readingsOf:readingsOf,currentOdo:currentOdo,kmInMonth:kmInMonth,odoConflict:odoConflict,previewCycle:previewCycle,monthTotals:monthTotals,catSpend:catSpend,monthStats:monthStats,compareMonths:compareMonths,reminderStatus:reminderStatus,docStatus:docStatus,estimateFuel:estimateFuel,scoreCalc:scoreCalc,ethanolAdvice:ethanolAdvice,tripCalc:tripCalc,timeline:timeline,buildAlerts:buildAlerts,blankCar:blankCar,normalizeCar:normalizeCar,normalizeDB:normalizeDB,toCSV:toCSV,makeDemo:makeDemo,kmPerDay:kmPerDay,reminderDueDate:reminderDueDate,nextDeadlines:nextDeadlines,deadlinesICS:deadlinesICS,historyItems:historyItems,ownershipStats:ownershipStats,reportText:reportText,addDays:addDays,addMonths:addMonths,monthKey:monthKey,shiftMonth:shiftMonth,dayNum:dayNum};}
+if(typeof module!=='undefined'&&module.exports){module.exports={TYPES:TYPES,CATS:CATS,REM_TEMPLATES:REM_TEMPLATES,parseNum:parseNum,parseKm:parseKm,calc3:calc3,computeCycles:computeCycles,cycleList:cycleList,aggCycles:aggCycles,fuelCompare:fuelCompare,readingsOf:readingsOf,currentOdo:currentOdo,kmInMonth:kmInMonth,odoConflict:odoConflict,previewCycle:previewCycle,monthTotals:monthTotals,catSpend:catSpend,monthStats:monthStats,compareMonths:compareMonths,reminderStatus:reminderStatus,docStatus:docStatus,estimateFuel:estimateFuel,scoreCalc:scoreCalc,ethanolAdvice:ethanolAdvice,tripCalc:tripCalc,timeline:timeline,buildAlerts:buildAlerts,blankCar:blankCar,normalizeCar:normalizeCar,normalizeDB:normalizeDB,toCSV:toCSV,makeDemo:makeDemo,kmPerDay:kmPerDay,reminderDueDate:reminderDueDate,nextDeadlines:nextDeadlines,deadlinesICS:deadlinesICS,IPVA2027:IPVA2027,ipvaWindows:ipvaWindows,plateEndOf:plateEndOf,cleanIpva:cleanIpva,ipvaInfo:ipvaInfo,historyItems:historyItems,ownershipStats:ownershipStats,reportText:reportText,addDays:addDays,addMonths:addMonths,monthKey:monthKey,shiftMonth:shiftMonth,dayNum:dayNum};}
 </script>
 <script>
 (function(){
@@ -961,7 +1007,7 @@ function ring(p,cls,center,dark){
   return '<div class="ringbox"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="r-track'+(dark?' dk':'')+'" cx="50" cy="50" r="42"/><circle class="ring-v '+cls+'" cx="50" cy="50" r="42" pathLength="100" style="--v:'+clamp(p,0,100).toFixed(1)+'" transform="rotate(-90 50 50)"/></svg><div class="rc">'+center+'</div></div>';
 }
 function chipsRow(list,cur,act,scroll){
-  return '<div class="'+(scroll?'scroll-chips':'chips')+'" role="group">'+list.map(c=>'<button class="chip" data-act="'+act+'" data-v="'+esc(c[0])+'" aria-pressed="'+(cur===c[0])+'">'+esc(c[1])+'</button>').join('')+'</div>';
+  return '<div class="'+(scroll?'scroll-chips':'chips')+'" role="group">'+list.map(c=>'<button type="button" class="chip" data-act="'+act+'" data-v="'+esc(c[0])+'" aria-pressed="'+(cur===c[0])+'">'+esc(c[1])+'</button>').join('')+'</div>';
 }
 function monthNav(key,nowKey){
   return '<div class="mnav"><button class="icon" data-act="prevm" aria-label="Mês anterior"'+(key<=earliestMonth(S,todayISO())?' disabled':'')+'>'+ic('chevl',20)+'</button><h2>'+esc(cap(monthName(key)))+'</h2><button class="icon" data-act="nextm" aria-label="Próximo mês"'+(key>=nowKey?' disabled':'')+'>'+ic('chevr',20)+'</button></div>';
@@ -1014,7 +1060,7 @@ function monthCard(key,today,link){
 }
 function alertsCard(today){
   const list=buildAlerts(S,today).slice(0,3);if(!list.length)return '';
-  return '<section class="card"><div class="ch-h"><h3>Para ficar de olho</h3></div><div class="alerts">'+list.map(a=>{const dest=a.id&&a.id[0]==='r'?'data-act="remedit" data-id="'+esc(a.id.slice(1))+'"':a.id&&a.id[0]==='d'?'data-act="docedit" data-id="'+esc(a.id.slice(1))+'"':a.id==='odo'?'data-act="odo"':'data-act="go" data-tab="an" data-an="mes"';return '<div class="al '+a.tone+'"><button class="albtn" style="flex:1" '+dest+' aria-label="Abrir '+esc(a.title)+'"><span class="ai">'+ic(a.icon,20)+'</span><span class="at"><b>'+esc(a.title)+'</b><span>'+esc(a.text)+'</span></span></button>'+(a.act?'<button class="btn" data-act="'+a.act.act+'" data-id="'+esc(a.act.id||'')+'">'+esc(a.act.label)+'</button>':'')+'</div>';}).join('')+'</div></section>';
+  return '<section class="card"><div class="ch-h"><h3>Para ficar de olho</h3></div><div class="alerts">'+list.map(a=>{const dest=a.id==='ipva'?'data-act="ipvaedit"':a.id&&a.id[0]==='r'?'data-act="remedit" data-id="'+esc(a.id.slice(1))+'"':a.id&&a.id[0]==='d'?'data-act="docedit" data-id="'+esc(a.id.slice(1))+'"':a.id==='odo'?'data-act="odo"':'data-act="go" data-tab="an" data-an="mes"';return '<div class="al '+a.tone+'"><button class="albtn" style="flex:1" '+dest+' aria-label="Abrir '+esc(a.title)+'"><span class="ai">'+ic(a.icon,20)+'</span><span class="at"><b>'+esc(a.title)+'</b><span>'+esc(a.text)+'</span></span></button>'+(a.act?'<button class="btn" data-act="'+a.act.act+'" data-id="'+esc(a.act.id||'')+'">'+esc(a.act.label)+'</button>':'')+'</div>';}).join('')+'</div></section>';
 }
 function marksCard(today){
   if(!DB.prefs.badges)return '';
@@ -1032,16 +1078,36 @@ function quickActions(){
   '<button class="qact" data-act="remnew">'+ic('wrench',24)+'Manutenção</button>'+
   '<button class="qact" data-act="docnew">'+ic('doc',24)+'Documento</button></nav>';
 }
+function ipvaCard(today){
+  const info=ipvaInfo(S.ipva);
+  let h='<section class="card ipva" aria-label="IPVA 2027"><div class="rh"><button class="catbtn" style="width:auto" data-act="ipvaedit" aria-label="Cadastrar ou editar o IPVA 2027"><h3>IPVA 2027</h3></button>';
+  if(!info.registered){
+    h+='<span class="pill soon">A conferir</span></div>'+
+    '<p class="rs">Cota única com <b style="color:var(--ink)">3% de desconto</b>. Confira a janela do estado onde o carro está registrado:</p>'+
+    info.windows.map(w=>'<div class="ipva-win"><span>'+esc(w.name)+'</span><b>'+esc(w.window)+'</b></div>').join('')+
+    '<div class="rbtn"><button class="btn primary" data-act="ipvaedit">Cadastrar estado e placa</button></div></section>';
+    return h;
+  }
+  const st=docStatus({due:info.due},today);
+  h+='<span class="pill '+st.state+'">'+(st.state==='late'?'Vencido':st.state==='soon'?'Em breve':'Em dia')+'</span></div>'+
+  '<p class="rs">'+esc(info.name)+' · final de placa <b style="color:var(--ink)">'+info.plateEnd+'</b></p>'+
+  '<p class="ipva-due">Cota única vence em <b>'+esc(fmtDate(info.due))+'</b> <span>· '+esc(st.text)+'</span></p>';
+  if(info.single!=null)h+='<div class="ipva-vals"><div><span>Valor cheio</span><b>'+brl(info.value)+'</b></div><div><span>Cota única estimada</span><b>'+brl(info.single)+'</b></div><div><span>Você economiza</span><b class="good">'+brl(info.saving)+'</b></div></div>';
+  else h+='<p class="rs">Informe o valor cheio do imposto para ver a cota única estimada com 3% de desconto.</p>';
+  h+='<p class="hint" style="margin-top:10px">Estimativa a partir do valor informado; não substitui a guia oficial'+(info.uf==='MG'?' (em Minas pode haver desconto extra de bom pagador na guia)':'')+'. Fonte: '+esc(info.source)+'.</p>'+
+  '<div class="rbtn"><button class="btn" data-act="ipvaedit">Editar cadastro</button></div></section>';
+  return h;
+}
 function deadlinesCard(today){
   const list=nextDeadlines(S,today,3);if(!list.length)return '';
   return '<section class="card"><div class="ch-h"><h3>Próximos prazos</h3><button class="link" style="margin:0" data-act="go" data-tab="carro">Ver carro '+ic('chevr',16)+'</button></div>'+
-  list.map(x=>'<button class="dlrow '+x.state+'" data-act="'+(x.kind==='rem'?'remedit':'docedit')+'" data-id="'+esc(x.id)+'" aria-label="Abrir '+esc(x.name)+'"><span class="ai">'+ic(x.kind==='rem'?'wrench':'doc',20)+'</span><span class="at"><b>'+esc(x.name)+'</b><span>'+esc(x.text)+(x.due?' · '+esc(fmtDate(x.due)):'')+'</span></span><span class="pill '+x.state+'">'+(x.state==='late'?'Atrasado':x.state==='soon'?'Em breve':'Em dia')+'</span></button>').join('')+'</section>';
+  list.map(x=>'<button class="dlrow '+x.state+'" data-act="'+(x.kind==='rem'?'remedit':x.kind==='ipva'?'ipvaedit':'docedit')+'" data-id="'+esc(x.id)+'" aria-label="Abrir '+esc(x.name)+'"><span class="ai">'+ic(x.kind==='rem'?'wrench':'doc',20)+'</span><span class="at"><b>'+esc(x.name)+'</b><span>'+esc(x.text)+(x.due?' · '+esc(fmtDate(x.due)):'')+'</span></span><span class="pill '+x.state+'">'+(x.state==='late'?'Atrasado':x.state==='soon'?'Em breve':'Em dia')+'</span></button>').join('')+'</section>';
 }
 function viewHoje(){
   const today=todayISO();
   let h=bannerHTML(today);
-  if(!S.fuelings.length&&!S.expenses.length)return h+'<section class="card hero"><div class="kicker">Bem-vindo</div><div class="bignum" style="font-size:40px">Vamos começar</div><p class="hsub">Lance o primeiro abastecimento para ver autonomia, consumo e custo por km.</p><div class="hbtns"><button class="btn light" data-act="add">Primeiro abastecimento</button></div></section>'+alertsCard(today);
-  return h+heroFuel(today)+quickActions()+deadlinesCard(today)+scoreCard(today)+monthCard(monthKey(today),today,true)+alertsCard(today)+marksCard(today);
+  if(!S.fuelings.length&&!S.expenses.length)return h+'<section class="card hero"><div class="kicker">Bem-vindo</div><div class="bignum" style="font-size:40px">Vamos começar</div><p class="hsub">Lance o primeiro abastecimento para ver autonomia, consumo e custo por km.</p><div class="hbtns"><button class="btn light" data-act="add">Primeiro abastecimento</button></div></section>'+ipvaCard(today)+alertsCard(today);
+  return h+heroFuel(today)+quickActions()+deadlinesCard(today)+ipvaCard(today)+scoreCard(today)+monthCard(monthKey(today),today,true)+alertsCard(today)+marksCard(today);
 }
 
 /* ---------- graficos ---------- */
@@ -1258,6 +1324,7 @@ function viewCarro(){
   });
   h+='<button class="btn block" data-act="remnew">Novo lembrete</button>';
   h+='<div class="ch-h" style="margin:14px 4px -4px"><h3>Documentos e vencimentos</h3></div>';
+  h+=ipvaCard(today);
   const docs=S.docs.slice().sort((a,b)=>a.due<b.due?-1:1);
   if(!docs.length)h+='<section class="card empty"><h3>Nenhum documento</h3><p>Cadastre IPVA, licenciamento, seguro e CNH para receber avisos antes do vencimento.</p></section>';
   docs.forEach(d=>{
@@ -1317,7 +1384,7 @@ function field(id,label,inner,extra){return '<div class="field"><label for="'+id
 function segHTML(mode){return '<div class="seg" role="group" aria-label="Tipo de lançamento" style="margin-bottom:14px"><button type="button" data-act="seg" data-v="fuel" aria-pressed="'+(mode==='fuel')+'">Abastecimento</button><button type="button" data-act="seg" data-v="exp" aria-pressed="'+(mode==='exp')+'">Outro gasto</button></div>';}
 function delBlock(){return sh.id?'<div id="delzone" class="btns"><button type="button" class="btn danger" data-act="delask">Excluir</button></div>':'';}
 function openSheet(kind,id,opts){
-  sh={kind:kind,id:id||null,opts:opts||{},touched:['liters','total'],type:S.lastType||'Gasolina',cat:'Estacionamento',full:true,repeat:true};
+  sh={kind:kind,id:id||null,opts:opts||{},touched:['liters','total'],type:S.lastType||'Gasolina',cat:'Estacionamento',full:true,repeat:true,ipvaUf:(S.ipva&&S.ipva.uf)||''};
   let it=null;
   if(id){
     if(kind==='fuel')it=S.fuelings.find(x=>x.id===id);
@@ -1335,6 +1402,7 @@ function openSheet(kind,id,opts){
   $('#sheet').scrollTop=0;$('#sheet').style.removeProperty('--dy');
   const first=$('#sheet input:not([type=hidden]),#sheet button');(first||$('#sheet')).focus({preventScroll:true});
   if(kind==='fuel')fuelPreview();
+  if(kind==='ipva')ipvaPreview();
   if(kind==='report')drawReport($('#rep-cv'),ui.month);
 }
 function closeSheet(fromPop){
@@ -1385,6 +1453,16 @@ function sheetHTML(){
     h=head('Renovar documento')+'<p class="muted" style="margin:-6px 0 14px">'+esc(it.name)+' · vencia em '+esc(fmtDate(it.due))+'</p><form id="f" novalidate>'+
       field('dd-due','Novo vencimento','<input id="dd-due" type="date" value="'+addMonths(it.due,it.repeat==='year'?12:60)+'">')+
       field('dd-cost','Quanto custou (opcional)','<input id="dd-cost" inputmode="decimal" placeholder="0,00">','<small>Se informar, entra nos gastos como '+esc(docCat(it.name))+'.</small>')+'<p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Renovar</button></div></form>';
+  }else if(sh.kind==='ipva'){
+    const cur=cleanIpva(S.ipva),end=cur.plateEnd!=null?cur.plateEnd:plateEndOf(S.car.plate);
+    h=head('IPVA 2027')+'<p class="muted" style="margin:-6px 0 14px">Cota única com 3% de desconto. Cadastre o estado de registro e o final da placa para ver a data exata de vencimento.</p><form id="f" novalidate>'+
+      '<div class="field"><span class="lb">Estado de registro</span>'+chipsRow([['SP','São Paulo'],['MG','Minas Gerais']],sh.ipvaUf,'ipvauf',false)+'</div>'+
+      '<div class="fgrid">'+field('ipva-end','Final da placa','<select id="ipva-end"><option value="">Escolha</option>'+[0,1,2,3,4,5,6,7,8,9].map(n=>'<option value="'+n+'"'+(end===n?' selected':'')+'>'+n+'</option>').join('')+'</select>')+
+      field('ipva-value','Valor cheio do imposto (opcional)','<input id="ipva-value" inputmode="decimal" value="'+numStr(cur.value||'')+'" placeholder="0,00">')+'</div>'+
+      '<div class="prev" id="ipva-prev" aria-live="polite"></div>'+
+      '<p class="hint" style="margin-top:10px">A cota única é uma estimativa a partir do valor informado e não substitui a guia oficial. Nada é pago pelo app. Fontes: Decreto 70.960/2026 (SP) e Resolução SEF 6.097/2026 (MG).</p>'+
+      '<p class="err" id="f-err" role="alert"></p><div class="stickyfoot"><button class="btn primary block" type="submit">Salvar IPVA 2027</button></div>'+
+      (ipvaInfo(S.ipva).registered?'<div class="btns"><button type="button" class="btn danger" data-act="ipvadel">Remover cadastro</button></div>':'')+'</form>';
   }else if(sh.kind==='cars'){
     h=head('Seus veículos')+'<div class="list-sel">'+DB.cars.map(c=>'<button class="carrow" data-act="pickcar" data-id="'+esc(c.id)+'" aria-pressed="'+(c.id===DB.active)+'"><span class="cn"><b>'+esc(c.car.name||'Veículo')+'</b><span>'+(c.car.plate?esc(c.car.plate)+' · ':'')+(currentOdo(c)?kmf(currentOdo(c)):'sem km ainda')+'</span></span>'+(c.id===DB.active?'<span class="pill ok">Ativo</span>':'')+'</button>').join('')+'</div><button class="btn block" style="margin-top:14px" data-act="newcar">Adicionar veículo</button>';
   }else if(sh.kind==='newcar'){
@@ -1406,6 +1484,14 @@ function fuelPreview(){
   const cy=previewCycle(S,{date:c.date,odo:Math.round(c.odo),liters:c.liters,total:c.total,type:c.type,full:true},sh.id);
   if(cy)p.innerHTML='<b>'+n1(cy.kml)+' km/l</b> · '+kmf(cy.dist)+' desde o último tanque cheio · '+brl(cy.cpk)+'/km';
   else p.textContent=S.fuelings.some(f=>f.id!==sh.id&&f.full)?'Não há tanque cheio anterior a essa data para comparar.':'Este será seu primeiro tanque cheio, a base para calcular o consumo.';
+}
+function ipvaPreview(){
+  if(!sh||sh.kind!=='ipva'||!$('#ipva-prev'))return;
+  const end=$('#ipva-end').value,val=parseNum($('#ipva-value').value);
+  const info=ipvaInfo({uf:sh.ipvaUf,plateEnd:end===''?null:+end,value:val>0?val:0}),p=$('#ipva-prev');
+  if(!info.registered){p.textContent='Escolha o estado e o final da placa para ver a data de vencimento.';return;}
+  p.innerHTML='<b>'+esc(info.name)+' · final '+info.plateEnd+'</b> · cota única vence em <b>'+esc(fmtDate(info.due))+'</b>'+
+    (info.single!=null?'<br>Cota única estimada: <b>'+brl(info.single)+'</b> · você economiza <b>'+brl(info.saving)+'</b>':'<br>Informe o valor cheio para estimar a cota única com 3% de desconto.');
 }
 function afterSave(msg,key){
   closeSheet();buzz(12);
@@ -1480,6 +1566,15 @@ function submitSheet(){
     it.due=due;delete it.demo;
     if(cost>0)S.expenses.push({id:uid(),date:today,cat:docCat(it.name),value:r2(cost),note:it.name+' (renovação)'});
     save();afterSave('Documento renovado');return;
+  }
+  if(sh.kind==='ipva'){
+    const end=$('#ipva-end').value,raw=$('#ipva-value').value.trim(),val=raw?parseNum(raw):0;
+    if(!sh.ipvaUf)return fail('Escolha o estado de registro.');
+    if(end==='')return fail('Escolha o final da placa.');
+    if(raw&&!(val>0))return fail('Valor inválido.');
+    snapshotUndo();
+    S.ipva={uf:sh.ipvaUf,plateEnd:+end,value:val>0?r2(val):0};
+    save();closeSheet();buzz(12);render(false);toast('IPVA 2027 cadastrado',true);return;
   }
   if(sh.kind==='newcar'){
     const nm=$('#nc-name').value.trim(),tk=parseNum($('#nc-tank').value);
@@ -1601,6 +1696,9 @@ const A={
   remedit:t=>openSheet('rem',t.dataset.id),
   remdone:t=>openSheet('done',t.dataset.id),
   docnew:()=>openSheet('doc'),
+  ipvaedit:()=>{hideFmenu();openSheet('ipva');},
+  ipvauf:t=>{sh.ipvaUf=t.dataset.v;$$('[data-act="ipvauf"]').forEach(b=>b.setAttribute('aria-pressed',b===t));ipvaPreview();},
+  ipvadel:()=>{snapshotUndo();S.ipva={uf:'',plateEnd:null,value:0};save();closeSheet();buzz(15);render(false);toast('Cadastro do IPVA removido',true);},
   docedit:t=>openSheet('doc',t.dataset.id),
   docdone:t=>openSheet('docdone',t.dataset.id),
   docname:t=>{$('#doc-name').value=t.dataset.v;$$('[data-act="docname"]').forEach(b=>b.setAttribute('aria-pressed',b===t));},
@@ -1658,6 +1756,7 @@ document.addEventListener('input',e=>{
   if(id==='trip-rg'){$('#trip-km').value=e.target.value;updTrip();return;}
   if(id==='trip-km'){const v=parseKm(e.target.value);if(v>0)$('#trip-rg').value=clamp(v,20,2000);updTrip();return;}
   if(id==='trip-pr'||id==='trip-kml'||id==='trip-toll'||id==='trip-ppl'){updTrip();return;}
+  if(id==='ipva-value'){ipvaPreview();return;}
   if(!sh||sh.kind!=='fuel')return;
   if(id==='f-liters'||id==='f-price'||id==='f-total'){
     const k=id.slice(2);sh.touched=sh.touched.filter(x=>x!==k).concat(k).slice(-2);
@@ -1678,6 +1777,7 @@ document.addEventListener('change',e=>{
     return;
   }
   if(el.id==='f-full'&&sh){sh.full=el.checked;fuelPreview();return;}
+  if(el.id==='ipva-end'){ipvaPreview();return;}
   if(el.id==='f-date'||el.id==='f-odo'){fuelPreview();return;}
   if(el.dataset&&el.dataset.pref){DB.prefs[el.dataset.pref]=el.checked;save();return;}
   if(el.dataset&&el.dataset.bud){

@@ -144,3 +144,44 @@ test('nenhum botão morto em todas as telas',async()=>{
  const dead=[...seen].filter(a=>!known.has(a));
  assert.deepEqual(dead,[]);assert.deepEqual(x.errors,[]);
 });
+test('IPVA 2027: sem cadastro mostra SP e MG; cadastrar SP e MG confere data e cota única',async()=>{
+ const x=await load();
+ assert.match(x.view(),/IPVA 2027/);
+ assert.match(x.view(),/São Paulo[\s\S]*11 a 22 de janeiro de 2027/);
+ assert.match(x.view(),/Minas Gerais[\s\S]*15 a 19 de fevereiro de 2027/);
+ // cadastrar SP: final pré-preenchido da placa ABC1D23
+ x.click(x.q('.ipva [data-act="ipvaedit"]'));assert.match(x.sheet(),/Estado de registro/);
+ assert.equal(x.q('#ipva-end').value,'3');
+ x.click(x.q('[data-act="ipvauf"][data-v="SP"]'));
+ const val=x.q('#ipva-value');val.value='1000';val.dispatchEvent(new x.w.Event('input',{bubbles:true}));
+ assert.match(x.q('#ipva-prev').textContent,/13\/01\/2027/);
+ assert.match(x.q('#ipva-prev').textContent,/970,00/);
+ assert.match(x.q('#ipva-prev').textContent,/economiza/);
+ x.q('#f').dispatchEvent(new x.w.Event('submit',{bubbles:true,cancelable:true}));
+ assert.equal(x.sheet(),'');
+ assert.match(x.view(),/São Paulo · final de placa 3/);
+ assert.match(x.view(),/Cota única vence em 13\/01\/2027/);
+ assert.match(x.view(),/970,00/);assert.match(x.view(),/30,00/);
+ assert.match(x.view(),/não substitui a guia oficial/);
+ const saved=JSON.parse(x.w.localStorage.getItem('meucarro.v2'));
+ assert.deepEqual(saved.cars[0].ipva,{uf:'SP',plateEnd:3,value:1000});
+ // editar para MG final 9 com outro valor
+ x.click(x.q('.ipva [data-act="ipvaedit"]'));
+ x.click(x.q('[data-act="ipvauf"][data-v="MG"]'));
+ const end=x.q('#ipva-end');end.value='9';end.dispatchEvent(new x.w.Event('change',{bubbles:true}));
+ const val2=x.q('#ipva-value');val2.value='1234,56';val2.dispatchEvent(new x.w.Event('input',{bubbles:true}));
+ assert.match(x.q('#ipva-prev').textContent,/19\/02\/2027/);
+ assert.match(x.q('#ipva-prev').textContent,/1\.197,52/);
+ x.q('#f').dispatchEvent(new x.w.Event('submit',{bubbles:true,cancelable:true}));
+ assert.match(x.view(),/Minas Gerais · final de placa 9/);
+ assert.match(x.view(),/Cota única vence em 19\/02\/2027/);
+ assert.match(x.view(),/37,04/);
+ // também aparece na área de documentos do Carro
+ x.click(x.q('.dock [data-tab="carro"]'));
+ assert.match(x.view(),/Documentos e vencimentos[\s\S]*IPVA 2027/);
+ // remover volta às alternativas e desfazer restaura
+ x.click(x.q('.ipva [data-act="ipvaedit"]'));x.click(x.act('ipvadel'));
+ assert.match(x.view(),/11 a 22 de janeiro de 2027/);
+ x.click(x.act('undo'));assert.match(x.view(),/Minas Gerais · final de placa 9/);
+ assert.deepEqual(x.errors,[]);
+});
